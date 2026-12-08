@@ -1,0 +1,193 @@
+"""Tests for employee authentication, JWT validation, RBAC enforcement, and audit logging."""
+
+from datetime import datetime, timedelta, timezone
+
+import jwt
+import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from backend.config import settings
+from backend.models import AuditLog, Employee, EmployeeRole
+from backend.tests.conftest import login_as
+
+
+@pytest.mark.parametrize(
+    ("email", "expected_code", "expected_role"),
+    [
+        ("admin@smartbin.io", "EMP-0001", "SUPER_ADMIN"),
+        ("field@smartbin.io", "EMP-0002", "FIELD_STAFF"),
+        ("reviewer@smartbin.io", "EMP-0003", "AI_REVIEWER"),
+        ("finance@smartbin.io", "EMP-0004", "FINANCE_MANAGER"),
+    ],
+)
+def test_valid_login_and_profile_for_all_roles(
+    client: TestClient,
+    email: str,
+    expected_code: str,
+    expected_role: str,
+) -> None:
+    """All 4 seeded demo employees sign in cleanly and retrieve their profile without password fields."""
+    login_resp = client.post("/api/v1/auth/login", json={"email": email, "password": "Admin@123"})
+    assert login_resp.status_code == 200
+    body = login_resp.json()
+    assert body["token_type"] == "bearer"
+    assert body["expires_in"] > 0
+    assert body["employee"]["employee_code"] == expected_code
+    assert body["employee"]["role"] == expected_role
+    assert "password_hash" not in body["employee"]
+
+    profile_resp = client.get(
+        "/api/v1/profile",
+        headers={"Authorization": f"Bearer {body['access_token']}"},
+    )
+    assert profile_resp.status_code == 200
+    profile = profile_resp.json()
+    assert profile["employee_code"] == expected_code
+    assert profile["email"] == email
+    assert profile["role"] == expected_role
+    assert profile["is_active"] is True
+    assert "password_hash" not in profile
+
+
+def test_invalid_login_credentials_rejected(client: TestClient) -> None:
+    """Wrong password or unknown email returns 401 with exact detail."""
+    resp_wrong_pw = client.post(
+        "/api/v1/auth/login",
+        json={"email": "admin@smartbin.io", "password": "WrongPassword!"},
+    )
+    assert resp_wrong_pw.status_code == 401
+    assert resp_wrong_pw.json()["detail"] == "Invalid email or password"
+
+    resp_unknown = client.post(
+        "/api/v1/auth/login",
+        json={"email": "nobody@smartbin.io", "password": "Admin@123"},
+    )
+    assert resp_unknown.status_code == 401
+    assert resp_unknown.json()["detail"] == "Invalid email or password"
+
+
+def test_inactive_employee_cannot_sign_in_or_use_token(
+    client: TestClient,
+    test_db_session: Session,
+) -> None:
+    """Deactivated employees receive 403 Employee account is inactive."""
+    admin_headers = login_as(client, "admin@smartbin.io")
+    field_headers = login_as(client, "field@smartbin.io")
+
+    patch_resp = client.patch(
+        "/api/v1/employees/EMP-0002",
+        headers=admin_headers,
+        json={"is_active": False},
+    )
+    assert patch_resp.status_code == 200
+    assert patch_resp.json()["is_active"] is False
+
+    relogin_resp = client.post(
+        "/api/v1/auth/login",
+        json={"email": "field@smartbin.io", "password": "Admin@123"},
+    )
+    assert relogin_resp.status_code == 403
+    assert relogin_resp.json()["detail"] == "Employee account is inactive"
+
+    profile_resp = client.get("/api/v1/profile", headers=field_headers)
+    assert profile_resp.status_code == 403
+    assert profile_resp.json()["detail"] == "Employee account is inactive"
+
+
+def test_missing_invalid_or_expired_jwt_returns_401(client: TestClient) -> None:
+    """Protected routes reject missing, malformed, or expired JWTs with 401 Not authenticated."""
+    resp_missing = client.get("/api/v1/profile")
+    assert resp_missing.status_code == 401
+    assert resp_missing.json()["detail"] == "Not authenticated"
+
+    resp_invalid = client.get("/api/v1/profile", headers={"Authorization": "Bearer not-a-jwt"})
+    assert resp_invalid.status_code == 401
+    assert resp_invalid.json()["detail"] == "Not authenticated"
+
+    expired_payload = {
+        "sub": "EMP-0001",
+        "role": EmployeeRole.SUPER_ADMIN.value,
+        "exp": int((datetime.now(timezone.utc) - timedelta(minutes=5)).timestamp()),
+    }
+    expired_token = jwt.encode(
+        expired_payload,
+        settings.JWT_SECRET_KEY,
+        algorithm=settings.JWT_ALGORITHM,
+    )
+    resp_expired = client.get("/api/v1/profile", headers={"Authorization": f"Bearer {expired_token}"})
+    assert resp_expired.status_code == 401
+    assert resp_expired.json()["detail"] == "Not authenticated"
+
+
+def test_employee_management_rbac_and_audit_trail(
+    client: TestClient,
+    test_db_session: Session,
+) -> None:
+    """Only SUPER_ADMIN can list/create/update employees; duplicate email returns 409; audit logs append."""
+    for non_admin_email in ("field@smartbin.io", "reviewer@smartbin.io", "finance@smartbin.io"):
+        headers = login_as(client, non_admin_email)
+        assert client.get("/api/v1/employees", headers=headers).status_code == 403
+        create_resp = client.post(
+            "/api/v1/employees",
+            headers=headers,
+            json={
+                "full_name": "Blocked User",
+                "email": "blocked@smartbin.io",
+                "password": "Password123",
+                "role": "FIELD_STAFF",
+            },
+        )
+        assert create_resp.status_code == 403
+        assert create_resp.json()["detail"] == "Access denied. Requires SUPER_ADMIN role"
+
+        patch_resp = client.patch(
+            "/api/v1/employees/EMP-0002",
+            headers=headers,
+            json={"role": "SUPER_ADMIN"},
+        )
+        assert patch_resp.status_code == 403
+        assert patch_resp.json()["detail"] == "Access denied. Requires SUPER_ADMIN role"
+
+    admin_headers = login_as(client, "admin@smartbin.io")
+    create_ok = client.post(
+        "/api/v1/employees",
+        headers=admin_headers,
+        json={
+            "full_name": "Neha Kapoor",
+            "email": "neha.kapoor@smartbin.io",
+            "password": "UserPass@123",
+            "role": "FIELD_STAFF",
+        },
+    )
+    assert create_ok.status_code == 201
+    created = create_ok.json()
+    assert created["employee_code"] == "EMP-0005"
+    assert created["role"] == "FIELD_STAFF"
+
+    dup_resp = client.post(
+        "/api/v1/employees",
+        headers=admin_headers,
+        json={
+            "full_name": "Duplicate",
+            "email": "neha.kapoor@smartbin.io",
+            "password": "UserPass@123",
+            "role": "FIELD_STAFF",
+        },
+    )
+    assert dup_resp.status_code == 409
+    assert dup_resp.json()["detail"] == "Employee email already exists"
+
+    logout_resp = client.post("/api/v1/auth/logout", headers=admin_headers)
+    assert logout_resp.status_code == 200
+    assert logout_resp.json()["detail"] == "Signed out"
+
+    created_audit = test_db_session.scalar(
+        select(AuditLog).where(
+            AuditLog.action == "EMPLOYEE_CREATED",
+            AuditLog.target_id == "EMP-0005",
+        )
+    )
+    assert created_audit is not None
+    assert created_audit.actor_code == "EMP-0001"
