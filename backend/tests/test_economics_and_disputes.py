@@ -268,3 +268,93 @@ def test_dashboard_summary_and_economics_endpoints(client: TestClient) -> None:
     assert len(entries) == 6
     assert entries[0]["rank"] == 1
     assert entries[0]["leaderboard_score"] >= entries[1]["leaderboard_score"]
+
+
+def test_dispute_list_rbac_and_enriched_fields(client: TestClient) -> None:
+    """GET /api/v1/disputes enforces SUPER_ADMIN/AI_REVIEWER RBAC and returns inspector metadata."""
+    for email in ("field@smartbin.io", "finance@smartbin.io"):
+        bad_headers = login_as(client, email)
+        resp = client.get("/api/v1/disputes", headers=bad_headers)
+        assert resp.status_code == 403
+        assert resp.json()["detail"] == "Access denied. Requires SUPER_ADMIN or AI_REVIEWER role"
+
+    reviewer_headers = login_as(client, "reviewer@smartbin.io")
+    ok_resp = client.get("/api/v1/disputes", headers=reviewer_headers)
+    assert ok_resp.status_code == 200
+    rows = ok_resp.json()
+    assert len(rows) == 3
+    first = rows[0]
+    assert first["bin_code"] == "BIN-01"
+    assert isinstance(first["confidence"], float)
+    assert first["adapter_mode"] is not None
+    assert first["user_purity_rate"] is not None
+
+    # Resolve one and confirm status=REVIEWED filter works
+    res = client.post(
+        "/api/v1/disputes/DSP-0001/resolve",
+        headers=reviewer_headers,
+        json={"decision": "REJECTED", "review_notes": "Valid AI match"},
+    )
+    assert res.status_code == 200
+    reviewed = client.get("/api/v1/disputes?status=REVIEWED", headers=reviewer_headers)
+    assert reviewed.status_code == 200
+    assert len(reviewed.json()) == 1
+    assert reviewed.json()[0]["reviewer_code"] == "EMP-0003"
+
+
+def test_economics_overview_rbac_splits_and_ledger_aggregates(client: TestClient) -> None:
+    """Economics overview & revenue splits enforce RBAC, 100% sum validation, and KPI identity."""
+    for email in ("field@smartbin.io", "reviewer@smartbin.io"):
+        bad_headers = login_as(client, email)
+        ov_resp = client.get("/api/v1/economics/overview", headers=bad_headers)
+        assert ov_resp.status_code == 403
+        assert ov_resp.json()["detail"] == "Access denied. Requires SUPER_ADMIN or FINANCE_MANAGER role"
+
+        split_resp = client.put(
+            "/api/v1/economics/splits",
+            headers=bad_headers,
+            json={
+                "user_payout_pct": 60.0,
+                "leaderboard_bonus_pct": 15.0,
+                "maintenance_reserve_pct": 25.0,
+            },
+        )
+        assert split_resp.status_code == 403
+        assert split_resp.json()["detail"] == "Access denied. Requires SUPER_ADMIN or FINANCE_MANAGER role"
+
+    finance_headers = login_as(client, "finance@smartbin.io")
+    bad_split = client.put(
+        "/api/v1/economics/splits",
+        headers=finance_headers,
+        json={
+            "user_payout_pct": 60.0,
+            "leaderboard_bonus_pct": 20.0,
+            "maintenance_reserve_pct": 10.0,
+        },
+    )
+    assert bad_split.status_code == 422
+    assert bad_split.json()["detail"] == "User payout, leaderboard bonus, and maintenance shares must total 100%"
+
+    ok_split = client.put(
+        "/api/v1/economics/splits",
+        headers=finance_headers,
+        json={
+            "user_payout_pct": 65.0,
+            "leaderboard_bonus_pct": 10.0,
+            "maintenance_reserve_pct": 25.0,
+        },
+    )
+    assert ok_split.status_code == 200
+    assert ok_split.json()["leaderboard_bonus_pct"] == pytest.approx(10.0)
+
+    ov_ok = client.get("/api/v1/economics/overview", headers=finance_headers)
+    assert ov_ok.status_code == 200
+    body = ov_ok.json()
+    assert body["revenue_split"]["user_payout_pct"] == pytest.approx(65.0)
+    assert len(body["category_breakdown"]) == 4
+    assert len(body["disposal_ledger"]) == 12
+    assert body["total_scrap_value_inr"] == pytest.approx(
+        body["total_user_payout_inr"]
+        + body["leaderboard_bonus_pool_inr"]
+        + body["maintenance_reserve_inr"]
+    )

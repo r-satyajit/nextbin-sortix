@@ -7,6 +7,7 @@ from backend.models.economics import (
     DisposalSession,
     Dispute,
     RateCard,
+    RevenueSplitConfig,
     TierRule,
     WalletTransaction,
 )
@@ -32,6 +33,7 @@ __all__ = [
     "EmployeeRole",
     "HardwareCommand",
     "RateCard",
+    "RevenueSplitConfig",
     "TierRule",
     "VisionRun",
     "WASTE_CATEGORY_ANGLES",

@@ -24,6 +24,21 @@ export interface EmployeeOut {
   is_active: boolean;
   created_at: string;
   updated_at: string;
+  last_active_at?: string | null;
+}
+
+export interface EmployeeCreatePayload {
+  full_name: string;
+  email: string;
+  password: string;
+  role: EmployeeRole;
+  is_active?: boolean;
+}
+
+export interface EmployeeUpdatePayload {
+  full_name?: string;
+  role?: EmployeeRole;
+  is_active?: boolean;
 }
 
 export interface LoginResponse {
@@ -194,4 +209,130 @@ export interface SimulateDropPayload {
 export interface SimulateDropResponse {
   disposal_log_id: number;
   bin: BinOut;
+}
+
+export interface DisputeOut {
+  id: number;
+  dispute_code: string;
+  disposal_log_id: number;
+  app_user_id: number;
+  user_code: string | null;
+  bin_code: string | null;
+  object_name: string | null;
+  confidence: number | null;
+  adapter_mode: string | null;
+  applied_rate_inr: number | null;
+  user_reward_inr: number | null;
+  user_purity_rate: number | null;
+  reviewer_code: string | null;
+  original_category: WasteCategory;
+  claimed_category: WasteCategory;
+  status: string;
+  snapshot_svg: string;
+  bbox_json: [number, number, number, number];
+  reason: string;
+  review_notes: string | null;
+  resolved_at: string | null;
+  created_at: string;
+}
+
+export interface DisputeResolvePayload {
+  decision: 'APPROVED' | 'REJECTED';
+  corrected_category?: WasteCategory;
+  review_notes?: string;
+}
+
+export interface DisputeResolveResponse {
+  dispute: DisputeOut;
+  reward_delta_inr: number;
+}
+
+export interface RateCardOut {
+  category: WasteCategory;
+  rate_per_item_inr: number;
+  updated_at: string;
+}
+
+export interface RateCardUpdateItem {
+  category: WasteCategory;
+  rate_per_item_inr: number;
+}
+
+export interface TierRuleOut {
+  tier_name: string;
+  rank_percentile_max: number;
+  min_items: number;
+  user_share_pct: number;
+  maintenance_share_pct: number;
+  updated_at: string;
+}
+
+export interface TierRuleUpdateItem {
+  tier_name: string;
+  rank_percentile_max: number;
+  min_items: number;
+  user_share_pct: number;
+  maintenance_share_pct: number;
+}
+
+export interface RevenueSplitOut {
+  user_payout_pct: number;
+  leaderboard_bonus_pct: number;
+  maintenance_reserve_pct: number;
+  updated_at: string;
+}
+
+export interface RevenueSplitUpdatePayload {
+  user_payout_pct: number;
+  leaderboard_bonus_pct: number;
+  maintenance_reserve_pct: number;
+}
+
+export interface CategoryBreakdownOut {
+  category: WasteCategory;
+  item_count: number;
+  total_scrap_inr: number;
+  total_payout_inr: number;
+}
+
+export interface DisposalLedgerItemOut {
+  id: number;
+  created_at: string;
+  bin_code: string;
+  user_code: string | null;
+  object_name: string;
+  category: WasteCategory;
+  confidence: number;
+  applied_rate_inr: number;
+  user_reward_inr: number;
+  maintenance_share_inr: number;
+  applied_tier_name: string;
+  dispute_status: string | null;
+}
+
+export interface WalletTransactionOut {
+  id: number;
+  app_user_id: number;
+  disposal_log_id: number | null;
+  dispute_id: number | null;
+  tx_type: string;
+  amount_inr: number;
+  balance_after_inr: number;
+  description: string;
+  created_at: string;
+}
+
+export interface EconomicsOverviewResponse {
+  rate_cards: RateCardOut[];
+  tier_rules: TierRuleOut[];
+  revenue_split: RevenueSplitOut;
+  total_disposals: number;
+  total_scrap_value_inr: number;
+  total_user_payout_inr: number;
+  leaderboard_bonus_pool_inr: number;
+  maintenance_reserve_inr: number;
+  total_maintenance_pool_inr: number;
+  category_breakdown: CategoryBreakdownOut[];
+  disposal_ledger: DisposalLedgerItemOut[];
+  recent_transactions: WalletTransactionOut[];
 }

@@ -4,12 +4,24 @@ import type {
   BinOut,
   BinPowerAction,
   DashboardSummaryResponse,
+  DisputeOut,
+  DisputeResolvePayload,
+  DisputeResolveResponse,
+  EconomicsOverviewResponse,
+  EmployeeCreatePayload,
   EmployeeOut,
+  EmployeeUpdatePayload,
   LeaderboardEntryOut,
   LoginResponse,
+  RateCardOut,
+  RateCardUpdateItem,
+  RevenueSplitOut,
+  RevenueSplitUpdatePayload,
   SimulateDropPayload,
   SimulateDropResponse,
   SimulateFillsPayload,
+  TierRuleOut,
+  TierRuleUpdateItem,
   VisionClassifyResponse,
   VisionProviderStatusResponse,
   VisionRunOut,
@@ -269,5 +281,80 @@ export const apiClient = {
 
   getLeaderboard(token: string): Promise<LeaderboardEntryOut[]> {
     return request<LeaderboardEntryOut[]>('/economics/leaderboard', { token });
+  },
+
+  getDisputes(token: string, status?: string): Promise<DisputeOut[]> {
+    const query = status ? `?status=${encodeURIComponent(status)}` : '';
+    return request<DisputeOut[]>(`/disputes${query}`, { token });
+  },
+
+  resolveDispute(
+    token: string,
+    disputeCode: string,
+    payload: DisputeResolvePayload,
+  ): Promise<DisputeResolveResponse> {
+    return request<DisputeResolveResponse>(
+      `/disputes/${encodeURIComponent(disputeCode)}/resolve`,
+      {
+        method: 'POST',
+        token,
+        body: JSON.stringify(payload),
+      },
+    );
+  },
+
+  getEconomicsOverview(token: string): Promise<EconomicsOverviewResponse> {
+    return request<EconomicsOverviewResponse>('/economics/overview', { token });
+  },
+
+  updateRates(token: string, rates: RateCardUpdateItem[]): Promise<RateCardOut[]> {
+    return request<RateCardOut[]>('/economics/rates', {
+      method: 'PUT',
+      token,
+      body: JSON.stringify({ rates }),
+    });
+  },
+
+  updateTiers(token: string, tiers: TierRuleUpdateItem[]): Promise<TierRuleOut[]> {
+    return request<TierRuleOut[]>('/economics/tiers', {
+      method: 'PUT',
+      token,
+      body: JSON.stringify({ tiers }),
+    });
+  },
+
+  updateRevenueSplits(
+    token: string,
+    payload: RevenueSplitUpdatePayload,
+  ): Promise<RevenueSplitOut> {
+    return request<RevenueSplitOut>('/economics/splits', {
+      method: 'PUT',
+      token,
+      body: JSON.stringify(payload),
+    });
+  },
+
+  getEmployees(token: string): Promise<EmployeeOut[]> {
+    return request<EmployeeOut[]>('/employees', { token });
+  },
+
+  createEmployee(token: string, payload: EmployeeCreatePayload): Promise<EmployeeOut> {
+    return request<EmployeeOut>('/employees', {
+      method: 'POST',
+      token,
+      body: JSON.stringify(payload),
+    });
+  },
+
+  updateEmployee(
+    token: string,
+    employeeCode: string,
+    payload: EmployeeUpdatePayload,
+  ): Promise<EmployeeOut> {
+    return request<EmployeeOut>(`/employees/${encodeURIComponent(employeeCode)}`, {
+      method: 'PATCH',
+      token,
+      body: JSON.stringify(payload),
+    });
   },
 };

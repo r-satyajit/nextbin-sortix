@@ -6,9 +6,11 @@ from fastapi import HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session, joinedload
 
+from backend.config import settings
 from backend.models.economics import AppUser, DisposalLog, Dispute, RateCard, WalletTransaction
 from backend.models.employee import Employee
 from backend.models.enums import WasteCategory
+from backend.models.vision import VisionRun
 from backend.services.audit_service import record_audit_log
 from backend.services.economics_service import recalculate_user_tiers
 
@@ -21,19 +23,45 @@ def list_disputes(db: Session, *, status_filter: str | None = None) -> list[Disp
     """Return disputes optionally filtered by status, ordered with PENDING first."""
     stmt = (
         select(Dispute)
-        .options(joinedload(Dispute.app_user), joinedload(Dispute.disposal_log))
+        .options(
+            joinedload(Dispute.app_user),
+            joinedload(Dispute.disposal_log).joinedload(DisposalLog.bin),
+            joinedload(Dispute.reviewer_employee),
+        )
         .order_by(Dispute.id.asc())
     )
     if status_filter:
-        stmt = stmt.where(Dispute.status == status_filter.strip().upper())
+        normalized = status_filter.strip().upper()
+        if normalized == "REVIEWED":
+            stmt = stmt.where(Dispute.status.in_(["APPROVED", "REJECTED"]))
+        elif normalized != "ALL":
+            stmt = stmt.where(Dispute.status == normalized)
     return list(db.scalars(stmt).all())
+
+
+def get_adapter_modes_for_disputes(db: Session, disputes: list[Dispute]) -> dict[int, str]:
+    """Resolve the vision provider / adapter mode for each dispute's disposal log."""
+    log_ids = [d.disposal_log_id for d in disputes if d.disposal_log_id is not None]
+    if not log_ids:
+        return {}
+    rows = db.execute(
+        select(VisionRun.disposal_log_id, VisionRun.provider).where(
+            VisionRun.disposal_log_id.in_(log_ids)
+        )
+    ).all()
+    mapping: dict[int, str] = {
+        int(log_id): str(provider) for log_id, provider in rows if log_id is not None
+    }
+    default_mode = settings.VISION_PROVIDER
+    return {log_id: mapping.get(log_id, default_mode) for log_id in log_ids}
 
 
 def _get_dispute_or_404(db: Session, dispute_id: str) -> Dispute:
     """Resolve a dispute by integer id or dispute_code (e.g. DSP-0001)."""
     stmt = select(Dispute).options(
         joinedload(Dispute.app_user),
-        joinedload(Dispute.disposal_log),
+        joinedload(Dispute.disposal_log).joinedload(DisposalLog.bin),
+        joinedload(Dispute.reviewer_employee),
     )
     if dispute_id.isdigit():
         dispute = db.scalar(stmt.where(Dispute.id == int(dispute_id)))

@@ -7,7 +7,7 @@ import bcrypt
 import jwt
 from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from backend.config import settings
@@ -170,6 +170,14 @@ def list_employees(db: Session) -> list[Employee]:
     return list(db.scalars(select(Employee).order_by(Employee.employee_code.asc())).all())
 
 
+def list_employees_last_active(db: Session) -> dict[str, datetime]:
+    """Return latest audit log timestamp keyed by actor employee_code."""
+    rows = db.execute(
+        select(AuditLog.actor_code, func.max(AuditLog.created_at)).group_by(AuditLog.actor_code)
+    ).all()
+    return {str(code): ts for code, ts in rows if ts is not None}
+
+
 def _next_employee_code(db: Session) -> str:
     """Generate the next sequential EMP-XXXX employee code."""
     existing_codes = list(db.scalars(select(Employee.employee_code)).all())
@@ -242,6 +250,18 @@ def update_employee(
             status_code=status.HTTP_404_NOT_FOUND,
             detail=f"Employee {employee_code} not found",
         )
+
+    if actor.employee_code == employee.employee_code:
+        if is_active is False:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                detail="Cannot deactivate your own SUPER_ADMIN account",
+            )
+        if role is not None and role != EmployeeRole.SUPER_ADMIN:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                detail="Cannot demote your own SUPER_ADMIN account",
+            )
 
     changes: dict = {}
     if full_name is not None:

@@ -11,6 +11,8 @@ from backend.schemas.economics import (
     LeaderboardEntryOut,
     RateCardOut,
     RateCardsUpdateRequest,
+    RevenueSplitOut,
+    RevenueSplitUpdateRequest,
     TierRuleOut,
     TierRulesUpdateRequest,
 )
@@ -27,12 +29,31 @@ _finance_guard = auth_service.require_roles(
 
 @router.get("/overview", response_model=EconomicsOverviewResponse)
 def get_overview(
-    _employee: Employee = Depends(auth_service.get_current_employee),
+    _employee: Employee = Depends(_finance_guard),
     db: Session = Depends(get_db),
 ) -> EconomicsOverviewResponse:
-    """Return current rate cards, tier rules, aggregate payouts, and recent ledger entries."""
+    """Return current rate cards, tier rules, revenue split, aggregate payouts, and disposal ledger."""
     overview = economics_service.get_economics_overview(db)
     return EconomicsOverviewResponse(**overview)
+
+
+@router.put("/splits", response_model=RevenueSplitOut)
+async def update_splits(
+    body: RevenueSplitUpdateRequest,
+    actor: Employee = Depends(_finance_guard),
+    db: Session = Depends(get_db),
+) -> RevenueSplitOut:
+    """Update the 3-way revenue split percentages (SUPER_ADMIN or FINANCE_MANAGER)."""
+    split, events = economics_service.update_revenue_split(
+        db,
+        user_payout_pct=body.user_payout_pct,
+        leaderboard_bonus_pct=body.leaderboard_bonus_pct,
+        maintenance_reserve_pct=body.maintenance_reserve_pct,
+        actor=actor,
+    )
+    for event_name, payload in events:
+        await ws_hub.broadcast(event_name, payload)
+    return RevenueSplitOut.model_validate(split)
 
 
 @router.put("/rates", response_model=list[RateCardOut])

@@ -26,6 +26,7 @@ class EmployeeOut(BaseModel):
     is_active: bool
     created_at: datetime
     updated_at: datetime
+    last_active_at: datetime | None = None
 
 
 class LoginResponse(BaseModel):

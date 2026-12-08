@@ -5,10 +5,12 @@ import { AuthProvider } from './context/AuthContext';
 import { TelemetryProvider } from './context/TelemetryContext';
 import { ThemeProvider } from './context/ThemeContext';
 import { ControlPage } from './pages/ControlPage';
+import { DisputesPage } from './pages/DisputesPage';
+import { EconomicsPage } from './pages/EconomicsPage';
+import { EmployeesPage } from './pages/EmployeesPage';
 import { FleetPage } from './pages/FleetPage';
 import { HomePage } from './pages/HomePage';
 import { LoginPage } from './pages/LoginPage';
-import { ModuleScaffoldPage } from './pages/ModuleScaffoldPage';
 import { PrivacyPage } from './pages/PrivacyPage';
 import { ProfilePage } from './pages/ProfilePage';
 import { TermsPage } from './pages/TermsPage';
@@ -55,12 +57,12 @@ export function App() {
                         <ControlPage />
                       ) : item.id === 'vision' ? (
                         <VisionPage />
+                      ) : item.id === 'disputes' ? (
+                        <DisputesPage />
+                      ) : item.id === 'economics' ? (
+                        <EconomicsPage />
                       ) : (
-                        <ModuleScaffoldPage
-                          title={item.label}
-                          routePath={item.path}
-                          description={item.description}
-                        />
+                        <EmployeesPage />
                       )}
                     </ProtectedRoute>
                   }

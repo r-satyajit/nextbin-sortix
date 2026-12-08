@@ -14,6 +14,7 @@ from backend.models.economics import (
     DisposalSession,
     Dispute,
     RateCard,
+    RevenueSplitConfig,
     TierRule,
     WalletTransaction,
 )
@@ -159,6 +160,19 @@ def seed_database(db: Session) -> dict[str, int]:
             )
             created_counts["tier_rules"] += 1
     db.flush()
+
+    # 4b. Seed default 3-way revenue split configuration (60% / 15% / 25%)
+    if db.scalar(select(RevenueSplitConfig).where(RevenueSplitConfig.config_key == "DEFAULT")) is None:
+        db.add(
+            RevenueSplitConfig(
+                config_key="DEFAULT",
+                user_payout_pct=60.0,
+                leaderboard_bonus_pct=15.0,
+                maintenance_reserve_pct=25.0,
+                updated_by_employee_id=admin_emp.id if admin_emp else None,
+            )
+        )
+        db.flush()
 
     # 5. Seed 6 app users
     demo_users = [

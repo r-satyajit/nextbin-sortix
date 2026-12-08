@@ -75,14 +75,65 @@ class WalletTransactionOut(BaseModel):
     created_at: datetime
 
 
+class RevenueSplitOut(BaseModel):
+    """3-way revenue split configuration."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    user_payout_pct: float
+    leaderboard_bonus_pct: float
+    maintenance_reserve_pct: float
+    updated_at: datetime
+
+
+class RevenueSplitUpdateRequest(BaseModel):
+    """Payload to update the 3-way revenue split percentages."""
+
+    user_payout_pct: float
+    leaderboard_bonus_pct: float
+    maintenance_reserve_pct: float
+
+
+class CategoryBreakdownOut(BaseModel):
+    """Aggregate scrap value and drop counts per waste category."""
+
+    category: WasteCategory
+    item_count: int
+    total_scrap_inr: float
+    total_payout_inr: float
+
+
+class DisposalLedgerItemOut(BaseModel):
+    """Disposal ledger row joined with bin, customer, and dispute status."""
+
+    id: int
+    created_at: datetime
+    bin_code: str
+    user_code: str | None
+    object_name: str
+    category: WasteCategory
+    confidence: float
+    applied_rate_inr: float
+    user_reward_inr: float
+    maintenance_share_inr: float
+    applied_tier_name: str
+    dispute_status: str | None = None
+
+
 class EconomicsOverviewResponse(BaseModel):
     """Consolidated economics overview for Finance Manager and operations."""
 
     rate_cards: list[RateCardOut]
     tier_rules: list[TierRuleOut]
+    revenue_split: RevenueSplitOut
     total_disposals: int
+    total_scrap_value_inr: float
     total_user_payout_inr: float
+    leaderboard_bonus_pool_inr: float
+    maintenance_reserve_inr: float
     total_maintenance_pool_inr: float
+    category_breakdown: list[CategoryBreakdownOut]
+    disposal_ledger: list[DisposalLedgerItemOut]
     recent_transactions: list[WalletTransactionOut]
 
 

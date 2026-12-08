@@ -1,16 +1,19 @@
 """Economics engine: purity, leaderboard scoring, tier splits, rate cards, and wallet ledger."""
 
 import math
+from datetime import datetime, timezone
 
 from fastapi import HTTPException, status
 from sqlalchemy import func, select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload
 
 from backend.models.bin import Bin
 from backend.models.economics import (
     AppUser,
     DisposalLog,
+    Dispute,
     RateCard,
+    RevenueSplitConfig,
     TierRule,
     WalletTransaction,
 )
@@ -192,26 +195,172 @@ def record_disposal_event(
     return log, events
 
 
+def _get_or_default_revenue_split(db: Session) -> RevenueSplitConfig:
+    """Return the singleton RevenueSplitConfig row, creating the 60/15/25 default if absent."""
+    split = db.scalar(select(RevenueSplitConfig).where(RevenueSplitConfig.config_key == "DEFAULT"))
+    if split is None:
+        split = RevenueSplitConfig(
+            config_key="DEFAULT",
+            user_payout_pct=60.0,
+            leaderboard_bonus_pct=15.0,
+            maintenance_reserve_pct=25.0,
+            updated_at=datetime.now(timezone.utc),
+        )
+        db.add(split)
+        db.flush()
+    return split
+
+
 def get_economics_overview(db: Session) -> dict:
-    """Return rate cards, tier rules, aggregate payout totals, and recent wallet transactions."""
+    """Return rate cards, tier rules, revenue splits, aggregate KPIs, category breakdown, and disposal ledger."""
     rate_cards = list(db.scalars(select(RateCard).order_by(RateCard.id.asc())).all())
     tier_rules = list(db.scalars(select(TierRule).order_by(TierRule.rank_percentile_max.asc())).all())
+    revenue_split = _get_or_default_revenue_split(db)
+
     total_disposals = db.scalar(select(func.count()).select_from(DisposalLog)) or 0
+    total_scrap_value = db.scalar(select(func.coalesce(func.sum(DisposalLog.applied_rate_inr), 0.0))) or 0.0
     total_user_payout = db.scalar(select(func.coalesce(func.sum(DisposalLog.user_reward_inr), 0.0))) or 0.0
     total_maint_pool = (
         db.scalar(select(func.coalesce(func.sum(DisposalLog.maintenance_share_inr), 0.0))) or 0.0
     )
+
+    scrap_val_f = round(float(total_scrap_value), 4)
+    user_payout_f = round(float(total_user_payout), 4)
+    maint_pool_f = round(float(total_maint_pool), 4)
+    bonus_pool_f = round(min(maint_pool_f, scrap_val_f * (revenue_split.leaderboard_bonus_pct / 100.0)), 4)
+    maint_reserve_f = round(max(0.0, scrap_val_f - user_payout_f - bonus_pool_f), 4)
+
+    breakdown_rows = db.execute(
+        select(
+            DisposalLog.category,
+            func.count(DisposalLog.id),
+            func.coalesce(func.sum(DisposalLog.applied_rate_inr), 0.0),
+            func.coalesce(func.sum(DisposalLog.user_reward_inr), 0.0),
+        ).group_by(DisposalLog.category)
+    ).all()
+    breakdown_map = {
+        cat: {
+            "item_count": int(cnt),
+            "total_scrap_inr": round(float(scrap_sum), 4),
+            "total_payout_inr": round(float(payout_sum), 4),
+        }
+        for cat, cnt, scrap_sum, payout_sum in breakdown_rows
+    }
+    category_breakdown = [
+        {
+            "category": cat,
+            "item_count": breakdown_map.get(cat, {}).get("item_count", 0),
+            "total_scrap_inr": breakdown_map.get(cat, {}).get("total_scrap_inr", 0.0),
+            "total_payout_inr": breakdown_map.get(cat, {}).get("total_payout_inr", 0.0),
+        }
+        for cat in WasteCategory
+    ]
+
+    ledger_logs = list(
+        db.scalars(
+            select(DisposalLog)
+            .options(joinedload(DisposalLog.bin), joinedload(DisposalLog.app_user))
+            .order_by(DisposalLog.id.desc())
+            .limit(100)
+        ).all()
+    )
+    log_ids = [log.id for log in ledger_logs]
+    dispute_status_by_log: dict[int, str] = {}
+    if log_ids:
+        for log_id, d_status in db.execute(
+            select(Dispute.disposal_log_id, Dispute.status).where(Dispute.disposal_log_id.in_(log_ids))
+        ).all():
+            dispute_status_by_log[int(log_id)] = str(d_status)
+
+    disposal_ledger = [
+        {
+            "id": log.id,
+            "created_at": log.created_at,
+            "bin_code": log.bin.bin_code if log.bin else "BIN-01",
+            "user_code": log.app_user.user_code if log.app_user else None,
+            "object_name": log.object_name,
+            "category": log.category,
+            "confidence": log.confidence,
+            "applied_rate_inr": log.applied_rate_inr,
+            "user_reward_inr": log.user_reward_inr,
+            "maintenance_share_inr": log.maintenance_share_inr,
+            "applied_tier_name": log.applied_tier_name,
+            "dispute_status": dispute_status_by_log.get(log.id),
+        }
+        for log in ledger_logs
+    ]
+
     recent_txs = list(
         db.scalars(select(WalletTransaction).order_by(WalletTransaction.id.desc()).limit(20)).all()
     )
     return {
         "rate_cards": rate_cards,
         "tier_rules": tier_rules,
+        "revenue_split": revenue_split,
         "total_disposals": int(total_disposals),
-        "total_user_payout_inr": round(float(total_user_payout), 4),
-        "total_maintenance_pool_inr": round(float(total_maint_pool), 4),
+        "total_scrap_value_inr": scrap_val_f,
+        "total_user_payout_inr": user_payout_f,
+        "leaderboard_bonus_pool_inr": bonus_pool_f,
+        "maintenance_reserve_inr": maint_reserve_f,
+        "total_maintenance_pool_inr": maint_pool_f,
+        "category_breakdown": category_breakdown,
+        "disposal_ledger": disposal_ledger,
         "recent_transactions": recent_txs,
     }
+
+
+def update_revenue_split(
+    db: Session,
+    *,
+    user_payout_pct: float,
+    leaderboard_bonus_pct: float,
+    maintenance_reserve_pct: float,
+    actor: Employee,
+) -> tuple[RevenueSplitConfig, list[tuple[str, dict]]]:
+    """Validate and update the 3-way revenue split percentages (must sum to 100%)."""
+    if (
+        user_payout_pct < 0
+        or leaderboard_bonus_pct < 0
+        or maintenance_reserve_pct < 0
+        or abs((user_payout_pct + leaderboard_bonus_pct + maintenance_reserve_pct) - 100.0) > 1e-6
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail="User payout, leaderboard bonus, and maintenance shares must total 100%",
+        )
+
+    split = _get_or_default_revenue_split(db)
+    split.user_payout_pct = round(float(user_payout_pct), 2)
+    split.leaderboard_bonus_pct = round(float(leaderboard_bonus_pct), 2)
+    split.maintenance_reserve_pct = round(float(maintenance_reserve_pct), 2)
+    split.updated_by_employee_id = actor.id
+
+    record_audit_log(
+        db,
+        actor=actor,
+        action="REVENUE_SPLIT_UPDATED",
+        target_type="revenue_split",
+        target_id="DEFAULT",
+        details={
+            "user_payout_pct": split.user_payout_pct,
+            "leaderboard_bonus_pct": split.leaderboard_bonus_pct,
+            "maintenance_reserve_pct": split.maintenance_reserve_pct,
+        },
+    )
+    db.commit()
+    db.refresh(split)
+    events = [
+        (
+            "economics.updated",
+            {
+                "reason": "REVENUE_SPLIT_UPDATED",
+                "user_payout_pct": split.user_payout_pct,
+                "leaderboard_bonus_pct": split.leaderboard_bonus_pct,
+                "maintenance_reserve_pct": split.maintenance_reserve_pct,
+            },
+        )
+    ]
+    return split, events
 
 
 def update_rate_cards(

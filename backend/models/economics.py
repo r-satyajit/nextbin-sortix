@@ -155,6 +155,7 @@ class Dispute(Base):
 
     disposal_log: Mapped["DisposalLog"] = relationship(back_populates="disputes")
     app_user: Mapped["AppUser"] = relationship(back_populates="disputes")
+    reviewer_employee: Mapped["Employee | None"] = relationship()
 
 
 class RateCard(Base):
@@ -188,6 +189,24 @@ class TierRule(Base):
     min_items: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     user_share_pct: Mapped[float] = mapped_column(Float, nullable=False)
     maintenance_share_pct: Mapped[float] = mapped_column(Float, nullable=False)
+    updated_by_employee_id: Mapped[int | None] = mapped_column(
+        ForeignKey("employees.id", ondelete="SET NULL"), nullable=True
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow, onupdate=utcnow, nullable=False
+    )
+
+
+class RevenueSplitConfig(Base):
+    """Global 3-way revenue split configuration (User Payout + Leaderboard Bonus + Maintenance Reserve = 100%)."""
+
+    __tablename__ = "revenue_split_configs"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    config_key: Mapped[str] = mapped_column(String(32), unique=True, default="DEFAULT", nullable=False)
+    user_payout_pct: Mapped[float] = mapped_column(Float, default=60.0, nullable=False)
+    leaderboard_bonus_pct: Mapped[float] = mapped_column(Float, default=15.0, nullable=False)
+    maintenance_reserve_pct: Mapped[float] = mapped_column(Float, default=25.0, nullable=False)
     updated_by_employee_id: Mapped[int | None] = mapped_column(
         ForeignKey("employees.id", ondelete="SET NULL"), nullable=True
     )

@@ -18,7 +18,14 @@ class DisputeOut(BaseModel):
     disposal_log_id: int
     app_user_id: int
     user_code: str | None = None
+    bin_code: str | None = None
     object_name: str | None = None
+    confidence: float | None = None
+    adapter_mode: str | None = None
+    applied_rate_inr: float | None = None
+    user_reward_inr: float | None = None
+    user_purity_rate: float | None = None
+    reviewer_code: str | None = None
     original_category: WasteCategory
     claimed_category: WasteCategory
     status: str

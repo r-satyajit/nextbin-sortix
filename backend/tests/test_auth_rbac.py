@@ -193,6 +193,59 @@ def test_employee_management_rbac_and_audit_trail(
     assert created_audit.actor_code == "EMP-0001"
 
 
+def test_super_admin_self_lockout_protection_and_employee_updates(client: TestClient) -> None:
+    """SUPER_ADMIN cannot deactivate or demote own account, but can update and reactivate others."""
+    admin_headers = login_as(client, "admin@smartbin.io")
+
+    roster = client.get("/api/v1/employees", headers=admin_headers)
+    assert roster.status_code == 200
+    employees = roster.json()
+    assert len(employees) >= 4
+    admin_row = next(e for e in employees if e["employee_code"] == "EMP-0001")
+    assert admin_row["last_active_at"] is not None
+
+    self_deactivate = client.patch(
+        "/api/v1/employees/EMP-0001",
+        headers=admin_headers,
+        json={"is_active": False},
+    )
+    assert self_deactivate.status_code == 422
+    assert self_deactivate.json()["detail"] == "Cannot deactivate your own SUPER_ADMIN account"
+
+    self_demote = client.patch(
+        "/api/v1/employees/EMP-0001",
+        headers=admin_headers,
+        json={"role": "FIELD_STAFF"},
+    )
+    assert self_demote.status_code == 422
+    assert self_demote.json()["detail"] == "Cannot demote your own SUPER_ADMIN account"
+
+    role_update = client.patch(
+        "/api/v1/employees/EMP-0002",
+        headers=admin_headers,
+        json={"role": "AI_REVIEWER"},
+    )
+    assert role_update.status_code == 200
+    assert role_update.json()["role"] == "AI_REVIEWER"
+
+    deactivate_other = client.patch(
+        "/api/v1/employees/EMP-0002",
+        headers=admin_headers,
+        json={"is_active": False},
+    )
+    assert deactivate_other.status_code == 200
+    assert deactivate_other.json()["is_active"] is False
+
+    reactivate_other = client.patch(
+        "/api/v1/employees/EMP-0002",
+        headers=admin_headers,
+        json={"is_active": True, "role": "FIELD_STAFF"},
+    )
+    assert reactivate_other.status_code == 200
+    assert reactivate_other.json()["is_active"] is True
+    assert reactivate_other.json()["role"] == "FIELD_STAFF"
+
+
 def test_auth_me_password_update_and_personal_actions(
     client: TestClient,
     test_db_session: Session,
