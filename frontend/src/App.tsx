@@ -4,6 +4,8 @@ import { ProtectedRoute } from './components/auth/ProtectedRoute';
 import { AuthProvider } from './context/AuthContext';
 import { TelemetryProvider } from './context/TelemetryContext';
 import { ThemeProvider } from './context/ThemeContext';
+import { ControlPage } from './pages/ControlPage';
+import { FleetPage } from './pages/FleetPage';
 import { HomePage } from './pages/HomePage';
 import { LoginPage } from './pages/LoginPage';
 import { ModuleScaffoldPage } from './pages/ModuleScaffoldPage';
@@ -46,11 +48,17 @@ export function App() {
                   path={item.path}
                   element={
                     <ProtectedRoute allowedRoles={item.allowedRoles}>
-                      <ModuleScaffoldPage
-                        title={item.label}
-                        routePath={item.path}
-                        description={item.description}
-                      />
+                      {item.id === 'fleet' ? (
+                        <FleetPage />
+                      ) : item.id === 'control' ? (
+                        <ControlPage />
+                      ) : (
+                        <ModuleScaffoldPage
+                          title={item.label}
+                          routePath={item.path}
+                          description={item.description}
+                        />
+                      )}
                     </ProtectedRoute>
                   }
                 />

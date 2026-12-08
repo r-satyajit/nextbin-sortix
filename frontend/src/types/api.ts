@@ -105,3 +105,21 @@ export interface WsTelemetryMessage {
   timestamp: string;
   data: Record<string, unknown>;
 }
+
+export type BinPowerAction = 'on' | 'off';
+
+export interface SimulateFillsPayload {
+  fill_biodegradable?: number;
+  fill_non_biodegradable?: number;
+  fill_metal?: number;
+  fill_non_segregatable?: number;
+}
+
+export interface BinDropOut {
+  id: number;
+  object_name: string;
+  category: WasteCategory;
+  confidence: number;
+  user_code: string | null;
+  created_at: string;
+}

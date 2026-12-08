@@ -9,7 +9,8 @@ from sqlalchemy.orm import Session
 
 from backend.adapters.hardware import get_hardware_adapter
 from backend.models.bin import Bin, HardwareCommand
-from backend.models.employee import Employee
+from backend.models.economics import DisposalLog
+from backend.models.employee import AuditLog, Employee
 from backend.models.enums import BinState, WasteCategory
 from backend.seed import hash_device_key
 from backend.services.audit_service import record_audit_log
@@ -505,3 +506,76 @@ def fetch_pending_hardware_commands(db: Session, *, bin_obj: Bin) -> list[Hardwa
         for cmd in commands:
             db.refresh(cmd)
     return commands
+
+
+def simulate_fills(
+    db: Session,
+    *,
+    bin_code: str,
+    fills: dict[WasteCategory, float],
+    actor: Employee,
+) -> tuple[Bin, list[tuple[str, dict]]]:
+    """Apply SUPER_ADMIN simulated compartment fills and trigger 100% shutdown if full."""
+    if not fills:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail="Provide at least one compartment fill percentage",
+        )
+    bin_obj = get_bin_or_404(db, bin_code)
+    events = _apply_fills_and_check_shutdown(
+        db,
+        bin_obj=bin_obj,
+        fills=fills,
+        actor=actor,
+        source="ADMIN_SIMULATOR",
+    )
+    record_audit_log(
+        db,
+        actor=actor,
+        action="BIN_SIMULATED_FILLS",
+        target_type="bin",
+        target_id=bin_obj.bin_code,
+        details={
+            "fills": {cat.value: val for cat, val in fills.items()},
+            "resulting_state": bin_obj.state.value,
+        },
+    )
+    db.commit()
+    db.refresh(bin_obj)
+    return bin_obj, events
+
+
+def list_bin_drops(
+    db: Session,
+    *,
+    bin_code: str,
+    category: WasteCategory | None = None,
+    limit: int = 10,
+) -> list[DisposalLog]:
+    """Return newest disposal logs for a bin, optionally filtered by compartment category."""
+    bin_obj = get_bin_or_404(db, bin_code)
+    stmt = select(DisposalLog).where(DisposalLog.bin_id == bin_obj.id)
+    if category is not None:
+        stmt = stmt.where(DisposalLog.category == category)
+    return list(db.scalars(stmt.order_by(DisposalLog.id.desc()).limit(limit)).all())
+
+
+def list_bin_history(
+    db: Session,
+    *,
+    bin_code: str,
+    limit: int = 25,
+) -> list[AuditLog]:
+    """Return newest bin-scoped service and safety state audit records."""
+    bin_obj = get_bin_or_404(db, bin_code)
+    return list(
+        db.scalars(
+            select(AuditLog)
+            .where(
+                AuditLog.target_type == "bin",
+                AuditLog.target_id == bin_obj.bin_code,
+            )
+            .order_by(AuditLog.id.desc())
+            .limit(limit)
+        ).all()
+    )

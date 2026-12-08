@@ -113,3 +113,39 @@ class HardwareDropConfirmRequest(BaseModel):
     confidence: float = Field(default=0.9, ge=0.0, le=1.0)
     bbox: list[int] | None = None
     app_user_id: int | None = None
+
+
+class SimulateFillsRequest(BaseModel):
+    """Admin simulator payload setting absolute compartment fills (0.0-100.0)."""
+
+    fill_biodegradable: float | None = Field(default=None, ge=0.0, le=100.0)
+    fill_non_biodegradable: float | None = Field(default=None, ge=0.0, le=100.0)
+    fill_metal: float | None = Field(default=None, ge=0.0, le=100.0)
+    fill_non_segregatable: float | None = Field(default=None, ge=0.0, le=100.0)
+
+    def resolved_fills(self) -> dict[WasteCategory, float]:
+        """Extract provided compartment fill values into a category map."""
+        result: dict[WasteCategory, float] = {}
+        mapping = (
+            (WasteCategory.BIODEGRADABLE, self.fill_biodegradable),
+            (WasteCategory.NON_BIODEGRADABLE, self.fill_non_biodegradable),
+            (WasteCategory.METAL, self.fill_metal),
+            (WasteCategory.NON_SEGREGATABLE, self.fill_non_segregatable),
+        )
+        for category, val in mapping:
+            if val is not None:
+                result[category] = val
+        return result
+
+
+class BinDropOut(BaseModel):
+    """Recent disposal drop summary for a bin compartment."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    object_name: str
+    category: WasteCategory
+    confidence: float
+    user_code: str | None = None
+    created_at: datetime

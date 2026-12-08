@@ -210,3 +210,62 @@ def test_websocket_telemetry_auth_and_broadcast(client: TestClient) -> None:
         assert "timestamp" in event_msg
         assert event_msg["data"]["bin_code"] == "BIN-01"
         assert event_msg["data"]["state"] == "MANUALLY_OFF"
+
+
+def test_simulate_fills_drops_and_history_endpoints(client: TestClient) -> None:
+    """Verify SUPER_ADMIN simulate-fills 100% shutdown, drop category filter, and bin history RBAC."""
+    admin_headers = login_as(client, "admin@smartbin.io")
+    field_headers = login_as(client, "field@smartbin.io")
+    reviewer_headers = login_as(client, "reviewer@smartbin.io")
+    finance_headers = login_as(client, "finance@smartbin.io")
+
+    for non_admin in (field_headers, reviewer_headers, finance_headers):
+        forbidden = client.post(
+            "/api/v1/bins/BIN-01/simulate-fills",
+            headers=non_admin,
+            json={"fill_metal": 90.0},
+        )
+        assert forbidden.status_code == 403
+        assert forbidden.json()["detail"] == "Access denied. Requires SUPER_ADMIN role"
+
+    bad_range = client.post(
+        "/api/v1/bins/BIN-01/simulate-fills",
+        headers=admin_headers,
+        json={"fill_metal": 125.0},
+    )
+    assert bad_range.status_code == 422
+
+    sim_resp = client.post(
+        "/api/v1/bins/BIN-01/simulate-fills",
+        headers=admin_headers,
+        json={
+            "fill_biodegradable": 45.0,
+            "fill_non_biodegradable": 60.0,
+            "fill_metal": 100.0,
+            "fill_non_segregatable": 20.0,
+        },
+    )
+    assert sim_resp.status_code == 200
+    assert sim_resp.json()["state"] == "FULL_SHUTDOWN"
+    assert sim_resp.json()["fill_metal"] == 100.0
+
+    assert client.get("/api/v1/bins/BIN-01/drops").status_code == 401
+    metal_drops = client.get(
+        "/api/v1/bins/BIN-01/drops?category=METAL&limit=10",
+        headers=reviewer_headers,
+    )
+    assert metal_drops.status_code == 200
+    drops_data = metal_drops.json()
+    assert len(drops_data) >= 1
+    assert all(row["category"] == "METAL" for row in drops_data)
+
+    for forbidden_hist in (reviewer_headers, finance_headers):
+        hist_403 = client.get("/api/v1/bins/BIN-01/history", headers=forbidden_hist)
+        assert hist_403.status_code == 403
+        assert hist_403.json()["detail"] == "Access denied. Requires SUPER_ADMIN or FIELD_STAFF role"
+
+    hist_ok = client.get("/api/v1/bins/BIN-01/history", headers=field_headers)
+    assert hist_ok.status_code == 200
+    actions = [row["action"] for row in hist_ok.json()]
+    assert "BIN_SIMULATED_FILLS" in actions
+    assert "BIN_FULL_SHUTDOWN" in actions

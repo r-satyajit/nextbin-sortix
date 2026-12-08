@@ -1,9 +1,13 @@
 import type {
   AuditLogOut,
+  BinDropOut,
   BinOut,
+  BinPowerAction,
   DashboardSummaryResponse,
   EmployeeOut,
   LoginResponse,
+  SimulateFillsPayload,
+  WasteCategory,
 } from '../types/api';
 
 export const API_BASE_URL = (
@@ -134,5 +138,78 @@ export const apiClient = {
 
   getBins(token: string): Promise<BinOut[]> {
     return request<BinOut[]>('/bins', { token });
+  },
+
+  getBin(token: string, binCode: string): Promise<BinOut> {
+    return request<BinOut>(`/bins/${encodeURIComponent(binCode)}`, { token });
+  },
+
+  simulateFills(
+    token: string,
+    binCode: string,
+    payload: SimulateFillsPayload,
+  ): Promise<BinOut> {
+    return request<BinOut>(`/bins/${encodeURIComponent(binCode)}/simulate-fills`, {
+      method: 'POST',
+      token,
+      body: JSON.stringify(payload),
+    });
+  },
+
+  getBinDrops(
+    token: string,
+    binCode: string,
+    category?: WasteCategory,
+    limit = 10,
+  ): Promise<BinDropOut[]> {
+    const params = new URLSearchParams({ limit: String(limit) });
+    if (category) {
+      params.set('category', category);
+    }
+    return request<BinDropOut[]>(
+      `/bins/${encodeURIComponent(binCode)}/drops?${params.toString()}`,
+      { token },
+    );
+  },
+
+  getBinHistory(token: string, binCode: string, limit = 25): Promise<AuditLogOut[]> {
+    return request<AuditLogOut[]>(
+      `/bins/${encodeURIComponent(binCode)}/history?limit=${limit}`,
+      { token },
+    );
+  },
+
+  powerBin(token: string, binCode: string, action: BinPowerAction): Promise<BinOut> {
+    return request<BinOut>(`/bins/${encodeURIComponent(binCode)}/power`, {
+      method: 'POST',
+      token,
+      body: JSON.stringify({ action }),
+    });
+  },
+
+  unlockBin(token: string, binCode: string): Promise<BinOut> {
+    return request<BinOut>(`/bins/${encodeURIComponent(binCode)}/unlock`, {
+      method: 'POST',
+      token,
+    });
+  },
+
+  resetBags(
+    token: string,
+    binCode: string,
+    categories: WasteCategory[],
+  ): Promise<BinOut> {
+    return request<BinOut>(`/bins/${encodeURIComponent(binCode)}/reset-bags`, {
+      method: 'POST',
+      token,
+      body: JSON.stringify({ categories }),
+    });
+  },
+
+  lockBin(token: string, binCode: string): Promise<BinOut> {
+    return request<BinOut>(`/bins/${encodeURIComponent(binCode)}/lock`, {
+      method: 'POST',
+      token,
+    });
   },
 };
