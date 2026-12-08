@@ -5,8 +5,14 @@ import type {
   BinPowerAction,
   DashboardSummaryResponse,
   EmployeeOut,
+  LeaderboardEntryOut,
   LoginResponse,
+  SimulateDropPayload,
+  SimulateDropResponse,
   SimulateFillsPayload,
+  VisionClassifyResponse,
+  VisionProviderStatusResponse,
+  VisionRunOut,
   WasteCategory,
 } from '../types/api';
 
@@ -41,7 +47,7 @@ interface RequestOptions extends RequestInit {
 async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
   const { token, suppressUnauthorizedHandler = false, headers, ...rest } = options;
   const resolvedHeaders = new Headers(headers);
-  if (!resolvedHeaders.has('Content-Type') && rest.body) {
+  if (!resolvedHeaders.has('Content-Type') && rest.body && !(rest.body instanceof FormData)) {
     resolvedHeaders.set('Content-Type', 'application/json');
   }
   if (token) {
@@ -211,5 +217,57 @@ export const apiClient = {
       method: 'POST',
       token,
     });
+  },
+
+  simulateDrop(
+    token: string,
+    binCode: string,
+    payload: SimulateDropPayload,
+  ): Promise<SimulateDropResponse> {
+    return request<SimulateDropResponse>(
+      `/bins/${encodeURIComponent(binCode)}/simulate-drop`,
+      {
+        method: 'POST',
+        token,
+        body: JSON.stringify(payload),
+      },
+    );
+  },
+
+  classifyImage(
+    token: string,
+    file: Blob,
+    filename = 'capture.jpg',
+  ): Promise<VisionClassifyResponse> {
+    const formData = new FormData();
+    formData.append('file', file, filename);
+    return request<VisionClassifyResponse>('/vision/classify', {
+      method: 'POST',
+      token,
+      body: formData,
+    });
+  },
+
+  getVisionProvider(token: string): Promise<VisionProviderStatusResponse> {
+    return request<VisionProviderStatusResponse>('/vision/provider', { token });
+  },
+
+  switchVisionProvider(
+    token: string,
+    provider: string,
+  ): Promise<VisionProviderStatusResponse> {
+    return request<VisionProviderStatusResponse>('/vision/provider', {
+      method: 'PUT',
+      token,
+      body: JSON.stringify({ provider }),
+    });
+  },
+
+  getVisionRuns(token: string, limit = 20): Promise<VisionRunOut[]> {
+    return request<VisionRunOut[]>(`/vision/runs?limit=${limit}`, { token });
+  },
+
+  getLeaderboard(token: string): Promise<LeaderboardEntryOut[]> {
+    return request<LeaderboardEntryOut[]>('/economics/leaderboard', { token });
   },
 };

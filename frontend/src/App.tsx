@@ -12,6 +12,7 @@ import { ModuleScaffoldPage } from './pages/ModuleScaffoldPage';
 import { PrivacyPage } from './pages/PrivacyPage';
 import { ProfilePage } from './pages/ProfilePage';
 import { TermsPage } from './pages/TermsPage';
+import { VisionPage } from './pages/VisionPage';
 
 export function App() {
   return (
@@ -52,6 +53,8 @@ export function App() {
                         <FleetPage />
                       ) : item.id === 'control' ? (
                         <ControlPage />
+                      ) : item.id === 'vision' ? (
+                        <VisionPage />
                       ) : (
                         <ModuleScaffoldPage
                           title={item.label}

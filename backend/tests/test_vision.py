@@ -28,7 +28,10 @@ def test_mock_vision_classify_returns_valid_category_and_bbox(client: TestClient
     body = resp.json()
     assert body["provider"] == "mock"
     assert body["category"] == WasteCategory.METAL.value
+    assert body["chute_angle_deg"] == 180
     assert body["estimated_value_inr"] == 2.00
+    assert isinstance(body["run_id"], int) and body["run_id"] > 0
+    assert isinstance(body["latency_ms"], int) and body["latency_ms"] >= 0
     assert 0.0 <= body["confidence"] <= 1.0
     bbox = body["bounding_box"]
     assert len(bbox) == 4
@@ -103,3 +106,61 @@ def test_vision_provider_switch_rbac_enforced(client: TestClient) -> None:
         )
         assert resp.status_code == 403
         assert resp.json()["detail"] == "Access denied. Requires SUPER_ADMIN or AI_REVIEWER role"
+
+
+def test_vision_runs_persistence_rbac_and_linked_simulate_drop(client: TestClient) -> None:
+    """Classify persists VisionRun, GET /vision/runs enforces RBAC, and simulate-drop updates outcome."""
+    reviewer_headers = login_as(client, "reviewer@smartbin.io")
+    field_headers = login_as(client, "field@smartbin.io")
+    finance_headers = login_as(client, "finance@smartbin.io")
+
+    # Classify banana peel -> BIODEGRADABLE (0 deg)
+    classify_resp = client.post(
+        "/api/v1/vision/classify",
+        headers=reviewer_headers,
+        files={"file": ("banana_peel.jpg", _sample_jpeg_bytes(), "image/jpeg")},
+    )
+    assert classify_resp.status_code == 200
+    classified = classify_resp.json()
+    assert classified["category"] == WasteCategory.BIODEGRADABLE.value
+    assert classified["chute_angle_deg"] == 0
+    run_id = classified["run_id"]
+
+    # FINANCE_MANAGER cannot list vision runs
+    runs_403 = client.get("/api/v1/vision/runs", headers=finance_headers)
+    assert runs_403.status_code == 403
+    assert runs_403.json()["detail"] == "Access denied. Requires SUPER_ADMIN, FIELD_STAFF, or AI_REVIEWER role"
+
+    # FIELD_STAFF and AI_REVIEWER can list runs
+    runs_resp = client.get("/api/v1/vision/runs?limit=10", headers=field_headers)
+    assert runs_resp.status_code == 200
+    runs = runs_resp.json()
+    assert len(runs) >= 1
+    assert runs[0]["id"] == run_id
+    assert runs[0]["routing_outcome"] == "INSPECTED"
+    assert runs[0]["actor_code"] == "EMP-0003"
+
+    # FIELD_STAFF commits drop for USR-0001 linked to run_id
+    drop_resp = client.post(
+        "/api/v1/bins/BIN-01/simulate-drop",
+        headers=field_headers,
+        json={
+            "category": classified["category"],
+            "fill_delta": 5.0,
+            "object_name": classified["object_name"],
+            "confidence": classified["confidence"],
+            "user_code": "USR-0001",
+            "bbox": classified["bounding_box"],
+            "vision_run_id": run_id,
+        },
+    )
+    assert drop_resp.status_code == 200
+    drop_body = drop_resp.json()
+    assert drop_body["bin"]["fill_biodegradable"] == 37.0
+
+    # Verify VisionRun updated to DROPPED with disposal_log_id
+    runs_after = client.get("/api/v1/vision/runs?limit=10", headers=reviewer_headers).json()
+    updated_run = next(r for r in runs_after if r["id"] == run_id)
+    assert updated_run["routing_outcome"] == "DROPPED"
+    assert updated_run["bin_code"] == "BIN-01"
+    assert updated_run["disposal_log_id"] == drop_body["disposal_log_id"]

@@ -11,6 +11,7 @@ from backend.models.economics import (
     WalletTransaction,
 )
 from backend.models.employee import AuditLog, Employee
+from backend.models.vision import VisionRun
 from backend.models.enums import (
     BinState,
     EmployeeRole,
@@ -32,6 +33,7 @@ __all__ = [
     "HardwareCommand",
     "RateCard",
     "TierRule",
+    "VisionRun",
     "WASTE_CATEGORY_ANGLES",
     "WASTE_CATEGORY_COLORS",
     "WalletTransaction",

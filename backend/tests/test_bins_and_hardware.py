@@ -269,3 +269,53 @@ def test_simulate_fills_drops_and_history_endpoints(client: TestClient) -> None:
     actions = [row["action"] for row in hist_ok.json()]
     assert "BIN_SIMULATED_FILLS" in actions
     assert "BIN_FULL_SHUTDOWN" in actions
+
+
+def test_simulate_drop_rbac_and_lockout_guards(client: TestClient) -> None:
+    """Verify simulate-drop 403 RBAC and 409 lockouts for MANUALLY_OFF and FULL_SHUTDOWN."""
+    admin_headers = login_as(client, "admin@smartbin.io")
+    field_headers = login_as(client, "field@smartbin.io")
+    reviewer_headers = login_as(client, "reviewer@smartbin.io")
+    finance_headers = login_as(client, "finance@smartbin.io")
+
+    for forbidden in (reviewer_headers, finance_headers):
+        resp = client.post(
+            "/api/v1/bins/BIN-01/simulate-drop",
+            headers=forbidden,
+            json={"category": "METAL", "object_name": "Soda Can"},
+        )
+        assert resp.status_code == 403
+        assert resp.json()["detail"] == "Access denied. Requires SUPER_ADMIN or FIELD_STAFF role"
+
+    # Turn bin off manually -> simulate-drop blocked with 409
+    off_resp = client.post(
+        "/api/v1/bins/BIN-01/power",
+        headers=admin_headers,
+        json={"action": "off"},
+    )
+    assert off_resp.status_code == 200
+    blocked_off = client.post(
+        "/api/v1/bins/BIN-01/simulate-drop",
+        headers=field_headers,
+        json={"category": "METAL", "object_name": "Soda Can"},
+    )
+    assert blocked_off.status_code == 409
+    assert blocked_off.json()["detail"] == "BIN-01 is MANUALLY_OFF and cannot accept disposals"
+
+    # Restore ACTIVE then push METAL to 100% -> FULL_SHUTDOWN 409 lockout
+    assert client.post("/api/v1/bins/BIN-01/power", headers=admin_headers, json={"action": "on"}).status_code == 200
+    assert (
+        client.post(
+            "/api/v1/bins/BIN-01/simulate-fills",
+            headers=admin_headers,
+            json={"fill_metal": 100.0},
+        ).status_code
+        == 200
+    )
+    blocked_full = client.post(
+        "/api/v1/bins/BIN-01/simulate-drop",
+        headers=field_headers,
+        json={"category": "METAL", "object_name": "Soda Can"},
+    )
+    assert blocked_full.status_code == 409
+    assert blocked_full.json()["detail"] == "BIN-01 locked: METAL reached 100%. Swap bag to restore power"

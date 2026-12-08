@@ -62,6 +62,9 @@ class SimulateDropRequest(BaseModel):
     object_name: str = Field(default="Simulated Item", min_length=1, max_length=120)
     confidence: float = Field(default=0.92, ge=0.0, le=1.0)
     app_user_id: int | None = None
+    user_code: str | None = Field(default=None, max_length=32)
+    bbox: list[int] | None = Field(default=None, min_length=4, max_length=4)
+    vision_run_id: int | None = None
 
 
 class SimulateDropResponse(BaseModel):

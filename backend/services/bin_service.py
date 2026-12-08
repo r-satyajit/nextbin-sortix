@@ -8,10 +8,12 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from backend.adapters.hardware import get_hardware_adapter
+from backend.adapters.vision import clamp_bbox
 from backend.models.bin import Bin, HardwareCommand
-from backend.models.economics import DisposalLog
+from backend.models.economics import AppUser, DisposalLog
 from backend.models.employee import AuditLog, Employee
 from backend.models.enums import BinState, WasteCategory
+from backend.models.vision import VisionRun
 from backend.seed import hash_device_key
 from backend.services.audit_service import record_audit_log
 from backend.services.economics_service import record_disposal_event
@@ -412,6 +414,8 @@ def process_drop(
     confidence: float = 0.92,
     bbox: list[int] | None = None,
     app_user_id: int | None = None,
+    user_code: str | None = None,
+    vision_run_id: int | None = None,
     actor: Employee | None = None,
     source: str = "SIMULATE_DROP",
 ) -> tuple[Bin, int, list[tuple[str, dict]]]:
@@ -422,6 +426,19 @@ def process_drop(
             status_code=status.HTTP_409_CONFLICT,
             detail=f"{bin_obj.bin_code} is {bin_obj.state.value} and cannot accept disposals",
         )
+
+    resolved_app_user_id = app_user_id
+    if resolved_app_user_id is None and user_code:
+        normalized_code = user_code.strip().upper()
+        matched_user = db.scalar(select(AppUser).where(AppUser.user_code == normalized_code))
+        if matched_user is None:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=f"App user {normalized_code} not found",
+            )
+        resolved_app_user_id = matched_user.id
+
+    normalized_bbox = clamp_bbox(bbox) if bbox is not None else None
 
     adapter = get_hardware_adapter()
     try:
@@ -455,9 +472,16 @@ def process_drop(
         category=category,
         object_name=object_name,
         confidence=confidence,
-        bbox=bbox,
-        app_user_id=app_user_id,
+        bbox=normalized_bbox,
+        app_user_id=resolved_app_user_id,
     )
+
+    if vision_run_id is not None:
+        vision_run = db.scalar(select(VisionRun).where(VisionRun.id == vision_run_id))
+        if vision_run is not None:
+            vision_run.routing_outcome = "DROPPED"
+            vision_run.bin_code = bin_obj.bin_code
+            vision_run.disposal_log_id = disposal_log.id
 
     fill_events = _apply_fills_and_check_shutdown(
         db,

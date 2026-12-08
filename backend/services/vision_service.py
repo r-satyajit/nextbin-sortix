@@ -1,5 +1,7 @@
 """Runtime vision provider registry, classification orchestration, and rate-card enrichment."""
 
+import time
+
 from fastapi import HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -13,6 +15,8 @@ from backend.adapters.vision import (
 from backend.config import settings
 from backend.models.economics import RateCard
 from backend.models.employee import Employee
+from backend.models.enums import WASTE_CATEGORY_ANGLES
+from backend.models.vision import VisionRun
 from backend.services.audit_service import record_audit_log
 
 SUPPORTED_VISION_PROVIDERS: tuple[str, ...] = ("mock", "gemini", "yolo")
@@ -104,8 +108,9 @@ def classify_waste_image(
     image_bytes: bytes,
     mime_type: str,
     filename: str | None = None,
+    actor: Employee | None = None,
 ) -> dict:
-    """Classify an uploaded image using the active vision provider and live rate cards."""
+    """Classify an uploaded image using the active vision provider, persist run, and enrich rates."""
     if not image_bytes:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
@@ -113,20 +118,55 @@ def classify_waste_image(
         )
 
     provider = vision_registry.get_active_provider()
+    started = time.perf_counter()
     result = provider.classify_image(
         image_bytes=image_bytes,
         mime_type=mime_type or "image/jpeg",
         filename=filename,
     )
+    latency_ms = max(0, int(round((time.perf_counter() - started) * 1000)))
     rate_card = db.scalar(select(RateCard).where(RateCard.category == result.category))
     estimated_value_inr = rate_card.rate_per_item_inr if rate_card else 0.0
+    chute_angle_deg = WASTE_CATEGORY_ANGLES[result.category]
+
+    run = VisionRun(
+        actor_employee_id=actor.id if actor else None,
+        actor_code=actor.employee_code if actor else "SYSTEM",
+        object_name=result.object_name,
+        category=result.category,
+        chute_angle_deg=chute_angle_deg,
+        confidence=result.confidence,
+        bounding_box=result.bounding_box,
+        estimated_value_inr=estimated_value_inr,
+        provider=result.provider,
+        latency_ms=latency_ms,
+        raw_notes=result.raw_notes,
+        routing_outcome="INSPECTED",
+    )
+    db.add(run)
+    db.commit()
+    db.refresh(run)
 
     return {
+        "run_id": run.id,
         "object_name": result.object_name,
         "category": result.category,
+        "chute_angle_deg": chute_angle_deg,
         "confidence": result.confidence,
         "bounding_box": result.bounding_box,
         "estimated_value_inr": estimated_value_inr,
         "provider": result.provider,
+        "latency_ms": latency_ms,
         "raw_notes": result.raw_notes,
     }
+
+
+def list_vision_runs(db: Session, *, limit: int = 20) -> list[VisionRun]:
+    """Return recent persisted vision classification runs ordered newest first."""
+    return list(
+        db.scalars(
+            select(VisionRun)
+            .order_by(VisionRun.id.desc())
+            .limit(limit)
+        ).all()
+    )

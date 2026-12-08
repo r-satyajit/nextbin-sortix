@@ -123,3 +123,75 @@ export interface BinDropOut {
   user_code: string | null;
   created_at: string;
 }
+
+export type VisionProviderName = 'mock' | 'gemini' | 'yolo';
+
+export interface VisionClassifyResponse {
+  run_id: number;
+  object_name: string;
+  category: WasteCategory;
+  chute_angle_deg: number;
+  confidence: number;
+  bounding_box: [number, number, number, number];
+  estimated_value_inr: number;
+  provider: string;
+  latency_ms: number;
+  raw_notes: string | null;
+}
+
+export interface VisionProviderInfo {
+  name: string;
+  is_configured: boolean;
+}
+
+export interface VisionProviderStatusResponse {
+  active_provider: string;
+  is_configured: boolean;
+  available_providers: VisionProviderInfo[];
+}
+
+export interface VisionRunOut {
+  id: number;
+  actor_code: string;
+  object_name: string;
+  category: WasteCategory;
+  chute_angle_deg: number;
+  confidence: number;
+  bounding_box: [number, number, number, number];
+  estimated_value_inr: number;
+  provider: string;
+  latency_ms: number;
+  raw_notes: string | null;
+  routing_outcome: string;
+  bin_code: string | null;
+  disposal_log_id: number | null;
+  created_at: string;
+}
+
+export interface LeaderboardEntryOut {
+  rank: number;
+  user_code: string;
+  full_name: string;
+  total_items: number;
+  non_seg_count: number;
+  purity_rate: number;
+  leaderboard_score: number;
+  tier_name: string;
+  wallet_balance_inr: number;
+}
+
+export interface SimulateDropPayload {
+  category: WasteCategory;
+  fill_delta?: number;
+  object_name?: string;
+  confidence?: number;
+  app_user_id?: number | null;
+  user_code?: string | null;
+  bbox?: [number, number, number, number] | null;
+  vision_run_id?: number | null;
+}
+
+export interface SimulateDropResponse {
+  disposal_log_id: number;
+  bin: BinOut;
+}

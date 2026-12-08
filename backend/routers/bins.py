@@ -135,7 +135,10 @@ async def simulate_drop(
         fill_delta=body.fill_delta,
         object_name=body.object_name,
         confidence=body.confidence,
+        bbox=body.bbox,
         app_user_id=body.app_user_id,
+        user_code=body.user_code,
+        vision_run_id=body.vision_run_id,
         actor=actor,
         source="SIMULATE_DROP",
     )
