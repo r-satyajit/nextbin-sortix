@@ -30,3 +30,9 @@ def logout(
     """Acknowledge sign-out and record an audit event."""
     auth_service.logout_employee(db, current_employee)
     return LogoutResponse()
+
+
+@router.get("/me", response_model=EmployeeOut)
+def get_me(current_employee: Employee = Depends(auth_service.get_current_employee)) -> EmployeeOut:
+    """Return the signed-in employee's profile without password fields."""
+    return EmployeeOut.model_validate(current_employee)

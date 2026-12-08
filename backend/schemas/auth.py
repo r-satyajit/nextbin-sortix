@@ -59,3 +59,16 @@ class EmployeeUpdateRequest(BaseModel):
     full_name: str | None = Field(default=None, min_length=1, max_length=120)
     role: EmployeeRole | None = None
     is_active: bool | None = None
+
+
+class ChangePasswordRequest(BaseModel):
+    """Self-service password update payload."""
+
+    current_password: str = Field(min_length=1, max_length=255)
+    new_password: str = Field(min_length=1, max_length=255)
+
+
+class PasswordUpdateResponse(BaseModel):
+    """Password update acknowledgment."""
+
+    detail: str = "Password updated"

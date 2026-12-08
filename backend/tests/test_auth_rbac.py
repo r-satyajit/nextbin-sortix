@@ -191,3 +191,63 @@ def test_employee_management_rbac_and_audit_trail(
     )
     assert created_audit is not None
     assert created_audit.actor_code == "EMP-0001"
+
+
+def test_auth_me_password_update_and_personal_actions(
+    client: TestClient,
+    test_db_session: Session,
+) -> None:
+    """Employees hydrate via /auth/me, update password with validation, and read own recent actions."""
+    assert client.get("/api/v1/auth/me").status_code == 401
+    assert client.get("/api/v1/profile/actions").status_code == 401
+
+    field_headers = login_as(client, "field@smartbin.io")
+    me_resp = client.get("/api/v1/auth/me", headers=field_headers)
+    assert me_resp.status_code == 200
+    assert me_resp.json()["employee_code"] == "EMP-0002"
+    assert me_resp.json()["role"] == "FIELD_STAFF"
+
+    wrong_pw = client.post(
+        "/api/v1/profile/password",
+        headers=field_headers,
+        json={"current_password": "WrongPassword!", "new_password": "NewStrongPass@123"},
+    )
+    assert wrong_pw.status_code == 401
+    assert wrong_pw.json()["detail"] == "Current password is incorrect"
+
+    short_pw = client.post(
+        "/api/v1/profile/password",
+        headers=field_headers,
+        json={"current_password": "Admin@123", "new_password": "short"},
+    )
+    assert short_pw.status_code == 422
+    assert short_pw.json()["detail"] == "New password must be at least 12 characters"
+
+    ok_pw = client.post(
+        "/api/v1/profile/password",
+        headers=field_headers,
+        json={"current_password": "Admin@123", "new_password": "FieldOps@2026!"},
+    )
+    assert ok_pw.status_code == 200
+    assert ok_pw.json()["detail"] == "Password updated"
+
+    old_login = client.post(
+        "/api/v1/auth/login",
+        json={"email": "field@smartbin.io", "password": "Admin@123"},
+    )
+    assert old_login.status_code == 401
+
+    new_login = client.post(
+        "/api/v1/auth/login",
+        json={"email": "field@smartbin.io", "password": "FieldOps@2026!"},
+    )
+    assert new_login.status_code == 200
+
+    # Seeded admin audit logs should not appear in EMP-0002's personal actions
+    actions_resp = client.get("/api/v1/profile/actions", headers=field_headers)
+    assert actions_resp.status_code == 200
+    actions = actions_resp.json()
+    assert len(actions) >= 2
+    assert all(entry["actor_code"] == "EMP-0002" for entry in actions)
+    assert actions[0]["action"] in {"EMPLOYEE_LOGIN", "PASSWORD_UPDATED"}
+    assert any(entry["action"] == "PASSWORD_UPDATED" for entry in actions)

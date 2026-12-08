@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 
 from backend.config import settings
 from backend.database import get_db
-from backend.models.employee import Employee
+from backend.models.employee import AuditLog, Employee
 from backend.models.enums import EmployeeRole
 from backend.services.audit_service import record_audit_log
 
@@ -267,3 +267,46 @@ def update_employee(
     db.commit()
     db.refresh(employee)
     return employee
+
+
+def change_password(
+    db: Session,
+    *,
+    employee: Employee,
+    current_password: str,
+    new_password: str,
+) -> None:
+    """Verify current password, enforce 12-char minimum, update hash, and audit log."""
+    if not verify_password(current_password, employee.password_hash):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Current password is incorrect",
+        )
+    if len(new_password) < 12:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail="New password must be at least 12 characters",
+        )
+
+    employee.password_hash = hash_password(new_password)
+    record_audit_log(
+        db,
+        actor=employee,
+        action="PASSWORD_UPDATED",
+        target_type="employee",
+        target_id=employee.employee_code,
+        details={"employee_code": employee.employee_code},
+    )
+    db.commit()
+
+
+def list_employee_actions(db: Session, *, employee_code: str, limit: int = 10) -> list[AuditLog]:
+    """Return the most recent audit log entries performed by the given employee."""
+    return list(
+        db.scalars(
+            select(AuditLog)
+            .where(AuditLog.actor_code == employee_code)
+            .order_by(AuditLog.id.desc())
+            .limit(limit)
+        ).all()
+    )
