@@ -1,0 +1,470 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AI Audit &amp; Dispute Queue — Smart Waste Bin Operations</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            'surface-app': 'var(--bg-canvas)',
+            'surface-chrome': 'var(--bg-shell)',
+            'surface-panel': 'var(--bg-surface)',
+            'surface-viewport': 'var(--bg-canvas)',
+            'surface-active': 'var(--bg-subtle)',
+            'border-hairline': 'var(--border-outer)',
+            'text-primary': 'var(--text-primary)',
+            'text-secondary': 'var(--text-secondary)',
+            'text-muted': 'var(--text-muted)',
+            'accent-emerald': 'var(--accent-emerald)',
+            'accent-emerald-hover': 'var(--accent-emerald-hover)',
+            'on-emerald': 'var(--text-on-accent)',
+            'emerald-tint': 'var(--tint-emerald)',
+            'emerald-text': 'var(--text-emerald)',
+            'accent-blue': 'var(--accent-blue)',
+            'blue-tint': 'var(--tint-blue)',
+            'blue-text': 'var(--text-blue)',
+            'accent-amber': 'var(--accent-amber)',
+            'amber-tint': 'var(--tint-amber)',
+            'amber-text': 'var(--text-amber)',
+            'accent-slate': '#64748B',
+            'slate-tint': 'var(--tint-slate)',
+            'slate-text': 'var(--text-slate)',
+            'accent-red': 'var(--accent-red)',
+            'red-tint': 'var(--tint-red)',
+          },
+          fontFamily: {
+            'sans': ['"IBM Plex Sans"', 'sans-serif'],
+            'mono': ['"IBM Plex Mono"', 'monospace'],
+          },
+          borderRadius: {
+            'sm': '4px',
+            'DEFAULT': '4px',
+            'md': '6px',
+            'full': '9999px',
+          },
+        },
+      },
+    };
+  </script>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&amp;family=IBM+Plex+Sans:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    :root {
+      --bg-canvas: #0B0F14;
+      --bg-shell: #0E1319;
+      --bg-surface: #121820;
+      --bg-subtle: #1A222D;
+      --border-outer: #1F2937;
+      --border-divider: #1F2937;
+      --text-primary: #F8FAFC;
+      --text-muted: #94A3B8;
+      --text-secondary: #9CA3AF;
+      --accent-emerald: #10B981;
+      --accent-emerald-hover: #059669;
+      --accent-blue: #3B82F6;
+      --accent-amber: #F59E0B;
+      --accent-red: #EF4444;
+      --tint-emerald: #0C241C;
+      --text-emerald: #34D399;
+      --tint-blue: #0E1A2B;
+      --text-blue: #60A5FA;
+      --tint-amber: #261C0B;
+      --text-amber: #FBBF24;
+      --tint-slate: #161E29;
+      --text-slate: #CBD5E1;
+      --tint-red: #1F1216;
+      --text-on-accent: #022C22;
+    }
+    [data-theme="light"] {
+      --bg-canvas: #F4F6F8;
+      --bg-shell: #F8FAFC;
+      --bg-surface: #FFFFFF;
+      --bg-subtle: #F1F5F9;
+      --border-outer: #CBD5E1;
+      --border-divider: #E2E8F0;
+      --text-primary: #0F172A;
+      --text-muted: #475569;
+      --text-secondary: #334155;
+      --accent-emerald: #059669;
+      --accent-emerald-hover: #047857;
+      --accent-blue: #2563EB;
+      --accent-amber: #D97706;
+      --accent-red: #DC2626;
+      --tint-emerald: #ECFDF5;
+      --text-emerald: #047857;
+      --tint-blue: #EFF6FF;
+      --text-blue: #1D4ED8;
+      --tint-amber: #FFFBEB;
+      --text-amber: #B45309;
+      --tint-slate: #F1F5F9;
+      --text-slate: #334155;
+      --tint-red: #FEF2F2;
+      --text-on-accent: #FFFFFF;
+    }
+    [data-theme="light"] .divide-border-hairline > :not([hidden]) ~ :not([hidden]),
+    [data-theme="light"] thead tr,
+    [data-theme="light"] .border-b.border-border-hairline,
+    [data-theme="light"] .border-t.border-border-hairline {
+      border-color: var(--border-divider);
+    }
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+  </style>
+</head>
+<body class="bg-surface-app text-text-primary font-sans antialiased">
+
+  <div class="min-h-[1024px] flex flex-col bg-surface-app text-text-primary relative" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <!-- 1. Top Header Bar (56px height, full-width, #0E1319, 1px bottom border) -->
+    <header style="height: 56px;" class="shrink-0 bg-surface-chrome border-b border-border-hairline px-4 flex items-center justify-between gap-4 z-30">
+      <div class="flex items-center gap-3 min-w-0">
+        <button id="sidebar-toggle" type="button" aria-label="Open navigation drawer" aria-expanded="false" class="inline-flex items-center justify-center w-8 h-8 rounded bg-surface-panel border border-border-hairline text-text-secondary hover:text-text-primary hover:bg-surface-active transition-colors duration-100 shrink-0">
+          <span class="material-symbols-outlined text-lg" aria-hidden="true">menu</span>
+        </button>
+
+        <h1 class="text-base font-semibold text-text-primary tracking-tight whitespace-nowrap">AI Audit &amp; Dispute Queue</h1>
+
+        <span class="text-border-hairline" aria-hidden="true">/</span>
+
+        <span class="font-mono text-xs text-text-muted whitespace-nowrap">3 Pending</span>
+      </div>
+
+      <div class="flex items-center gap-3 shrink-0">
+        <!-- Subtle Live Connection Indicator -->
+        <div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-surface-panel border border-border-hairline text-xs font-medium text-text-primary">
+          <span class="inline-block w-1.5 h-1.5 rounded-full bg-accent-emerald" aria-hidden="true"></span>
+          <span>Connected</span>
+        </div>
+
+        <!-- Theme Toggle Button (Sun / Moon) -->
+        <button id="theme-toggle" type="button" aria-label="Switch to light mode" class="inline-flex items-center justify-center w-8 h-8 rounded bg-surface-panel border border-border-hairline text-text-muted hover:text-text-primary hover:bg-surface-active transition-colors duration-100">
+          <svg id="icon-sun" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="4"></circle>
+            <path d="M12 2v2"></path>
+            <path d="M12 20v2"></path>
+            <path d="m4.93 4.93 1.41 1.41"></path>
+            <path d="m17.66 17.66 1.41 1.41"></path>
+            <path d="M2 12h2"></path>
+            <path d="M20 12h2"></path>
+            <path d="m6.34 17.66-1.41 1.41"></path>
+            <path d="m19.07 4.93-1.41 1.41"></path>
+          </svg>
+          <svg id="icon-moon" class="hidden" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path>
+          </svg>
+        </button>
+
+        <!-- Notification Bell with Dot -->
+        <button type="button" aria-label="Notifications" class="relative inline-flex items-center justify-center w-8 h-8 rounded bg-surface-panel border border-border-hairline text-text-secondary hover:text-text-primary hover:bg-surface-active transition-colors duration-100">
+          <span class="material-symbols-outlined text-lg" aria-hidden="true">notifications</span>
+          <span aria-hidden="true" class="absolute top-1.5 right-1.5 w-1.5 h-1.5 rounded-full bg-accent-amber"></span>
+        </button>
+
+        <!-- Compact User Pill -->
+        <div class="inline-flex items-center gap-2 px-2.5 py-1 rounded bg-surface-panel border border-border-hairline text-xs">
+          <span class="font-medium text-text-primary whitespace-nowrap">R. Satyajit</span>
+          <span class="text-text-muted" aria-hidden="true">·</span>
+          <span class="font-mono text-[11px] font-medium text-text-secondary tracking-wide">SUPER_ADMIN</span>
+        </div>
+      </div>
+    </header>
+
+    <!-- Slide-Out Left Navigation Drawer (CLOSED by default; main workspace spans full width) -->
+    <aside id="nav-drawer" aria-label="Primary navigation" style="width: 220px; top: 56px; height: calc(100vh - 56px);" class="hidden fixed left-0 bg-surface-chrome border-r border-border-hairline flex flex-col justify-between z-40">
+      <div class="py-3 flex flex-col gap-1">
+        <div class="px-4 py-1.5 flex items-center justify-between">
+          <span class="text-[11px] font-semibold uppercase tracking-wider text-text-muted">OPERATIONS</span>
+          <button id="drawer-close" type="button" aria-label="Close navigation drawer" class="text-text-muted hover:text-text-primary p-0.5 rounded">
+            <span class="material-symbols-outlined text-base" aria-hidden="true">close</span>
+          </button>
+        </div>
+
+        <nav class="px-2 flex flex-col gap-0.5">
+          <a href="#home" class="flex items-center gap-2.5 px-2.5 py-2 rounded text-text-secondary hover:bg-surface-active hover:text-text-primary text-sm transition-colors duration-100">
+            <span class="material-symbols-outlined text-[18px] text-text-muted shrink-0" aria-hidden="true">home</span>
+            <span class="truncate">Home</span>
+          </a>
+          <a href="#fleet-3d-bin" class="flex items-center gap-2.5 px-2.5 py-2 rounded text-text-secondary hover:bg-surface-active hover:text-text-primary text-sm transition-colors duration-100">
+            <span class="material-symbols-outlined text-[18px] text-text-muted shrink-0" aria-hidden="true">view_in_ar</span>
+            <span class="truncate">Fleet &amp; 3D Bin</span>
+          </a>
+          <a href="#remote-control" class="flex items-center gap-2.5 px-2.5 py-2 rounded text-text-secondary hover:bg-surface-active hover:text-text-primary text-sm transition-colors duration-100">
+            <span class="material-symbols-outlined text-[18px] text-text-muted shrink-0" aria-hidden="true">tune</span>
+            <span class="truncate">Remote Control</span>
+          </a>
+          <a href="#live-vision" class="flex items-center gap-2.5 px-2.5 py-2 rounded text-text-secondary hover:bg-surface-active hover:text-text-primary text-sm transition-colors duration-100">
+            <span class="material-symbols-outlined text-[18px] text-text-muted shrink-0" aria-hidden="true">videocam</span>
+            <span class="truncate">Live Vision</span>
+          </a>
+          <a href="#ai-audit" aria-current="page" style="border-left: 2px solid #10B981;" class="flex items-center justify-between gap-2 px-2.5 py-2 rounded-r bg-surface-active text-text-primary text-sm font-medium">
+            <span class="flex items-center gap-2.5 min-w-0">
+              <span class="material-symbols-outlined text-[18px] text-accent-emerald shrink-0" aria-hidden="true">fact_check</span>
+              <span class="truncate">AI Audit</span>
+            </span>
+            <span class="px-1.5 py-0.5 rounded bg-surface-panel border border-border-hairline font-mono text-[11px] text-text-secondary tabular-nums">3</span>
+          </a>
+          <a href="#economics" class="flex items-center gap-2.5 px-2.5 py-2 rounded text-text-secondary hover:bg-surface-active hover:text-text-primary text-sm transition-colors duration-100">
+            <span class="material-symbols-outlined text-[18px] text-text-muted shrink-0" aria-hidden="true">payments</span>
+            <span class="truncate">Economics</span>
+          </a>
+          <a href="#employees" class="flex items-center gap-2.5 px-2.5 py-2 rounded text-text-secondary hover:bg-surface-active hover:text-text-primary text-sm transition-colors duration-100">
+            <span class="material-symbols-outlined text-[18px] text-text-muted shrink-0" aria-hidden="true">badge</span>
+            <span class="truncate">Employees</span>
+          </a>
+        </nav>
+      </div>
+
+      <div class="p-2 border-t border-border-hairline flex flex-col gap-0.5">
+        <a href="#profile" class="flex items-center gap-2.5 px-2.5 py-2 rounded text-text-secondary hover:bg-surface-active hover:text-text-primary text-sm transition-colors duration-100">
+          <span class="material-symbols-outlined text-[18px] text-text-muted shrink-0" aria-hidden="true">person</span>
+          <span class="truncate">Profile</span>
+        </a>
+        <button type="button" class="w-full flex items-center gap-2.5 px-2.5 py-2 rounded text-left text-text-secondary hover:bg-surface-active hover:text-text-primary text-sm transition-colors duration-100">
+          <span class="material-symbols-outlined text-[18px] text-text-muted shrink-0" aria-hidden="true">logout</span>
+          <span class="truncate">Sign out</span>
+        </button>
+      </div>
+    </aside>
+
+    <!-- 2. Main Workspace (24px padding, 2-column split: 38% left / 62% right, 20px gap) -->
+    <main class="flex-1 w-full p-6 grid gap-5 items-stretch" style="grid-template-columns: 38fr 62fr;">
+
+      <!-- LEFT COLUMN — DISPUTE QUEUE (38% width, 1px bordered panel #121820) -->
+      <section aria-label="Dispute Queue" class="bg-surface-panel border border-border-hairline rounded flex flex-col overflow-hidden">
+
+        <!-- Top Filter Tab Bar (1px bottom hairline divider) -->
+        <header class="px-3 border-b border-border-hairline bg-surface-chrome flex items-center gap-1">
+          <button type="button" aria-selected="true" style="border-bottom: 2px solid #F59E0B;" class="px-3 py-3 bg-surface-active text-xs font-semibold text-text-primary inline-flex items-center gap-2 whitespace-nowrap">
+            <span>Pending</span>
+            <span class="px-1.5 py-0.5 rounded bg-surface-app border border-border-hairline font-mono text-[11px] text-amber-text tabular-nums">3</span>
+          </button>
+          <button type="button" aria-selected="false" style="border-bottom: 2px solid transparent;" class="px-3 py-3 bg-transparent text-xs font-medium text-text-muted hover:text-text-primary transition-colors duration-100 whitespace-nowrap">
+            Approved
+          </button>
+          <button type="button" aria-selected="false" style="border-bottom: 2px solid transparent;" class="px-3 py-3 bg-transparent text-xs font-medium text-text-muted hover:text-text-primary transition-colors duration-100 whitespace-nowrap">
+            Rejected
+          </button>
+        </header>
+
+        <!-- Vertical Stack of 3 Dispute List Rows -->
+        <div class="divide-y divide-border-hairline flex-1">
+
+          <!-- Row 1 (Selected with #1A222D fill and 2px left emerald accent border) -->
+          <button type="button" style="border-left: 2px solid #10B981;" class="w-full text-left px-4 py-3.5 bg-surface-active flex flex-col gap-2 transition-colors duration-100">
+            <div class="w-full flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2">
+                <span class="font-mono text-xs font-semibold text-text-primary">DSP-0412</span>
+                <span class="text-text-muted" aria-hidden="true">·</span>
+                <span class="font-mono text-xs text-text-secondary">USR-014</span>
+              </div>
+              <span class="font-mono text-[11px] text-text-muted tabular-nums">08:04 IST</span>
+            </div>
+            <div class="flex flex-wrap items-center gap-1.5 font-mono text-[11px]">
+              <span class="text-text-muted">AI:</span>
+              <span class="px-1.5 py-0.5 rounded bg-slate-tint border border-accent-slate text-slate-text">NON_SEGREGATABLE</span>
+              <span class="text-text-muted" aria-hidden="true">→</span>
+              <span class="text-text-muted">Claimed:</span>
+              <span class="px-1.5 py-0.5 rounded bg-amber-tint border border-accent-amber text-amber-text">METAL</span>
+            </div>
+          </button>
+
+          <!-- Row 2 -->
+          <button type="button" class="w-full text-left px-4 py-3.5 bg-transparent hover:bg-surface-active flex flex-col gap-2 transition-colors duration-100">
+            <div class="w-full flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2">
+                <span class="font-mono text-xs font-semibold text-text-primary">DSP-0409</span>
+                <span class="text-text-muted" aria-hidden="true">·</span>
+                <span class="font-mono text-xs text-text-secondary">USR-029</span>
+              </div>
+              <span class="font-mono text-[11px] text-text-muted tabular-nums">07:42 IST</span>
+            </div>
+            <div class="flex flex-wrap items-center gap-1.5 font-mono text-[11px]">
+              <span class="text-text-muted">AI:</span>
+              <span class="px-1.5 py-0.5 rounded bg-blue-tint border border-accent-blue text-blue-text">NON_BIODEGRADABLE</span>
+              <span class="text-text-muted" aria-hidden="true">→</span>
+              <span class="text-text-muted">Claimed:</span>
+              <span class="px-1.5 py-0.5 rounded bg-amber-tint border border-accent-amber text-amber-text">METAL</span>
+            </div>
+          </button>
+
+          <!-- Row 3 -->
+          <button type="button" class="w-full text-left px-4 py-3.5 bg-transparent hover:bg-surface-active flex flex-col gap-2 transition-colors duration-100">
+            <div class="w-full flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2">
+                <span class="font-mono text-xs font-semibold text-text-primary">DSP-0403</span>
+                <span class="text-text-muted" aria-hidden="true">·</span>
+                <span class="font-mono text-xs text-text-secondary">USR-007</span>
+              </div>
+              <span class="font-mono text-[11px] text-text-muted tabular-nums">07:15 IST</span>
+            </div>
+            <div class="flex flex-wrap items-center gap-1.5 font-mono text-[11px]">
+              <span class="text-text-muted">AI:</span>
+              <span class="px-1.5 py-0.5 rounded bg-slate-tint border border-accent-slate text-slate-text">NON_SEGREGATABLE</span>
+              <span class="text-text-muted" aria-hidden="true">→</span>
+              <span class="text-text-muted">Claimed:</span>
+              <span class="px-1.5 py-0.5 rounded bg-emerald-tint border border-accent-emerald text-emerald-text">BIODEGRADABLE</span>
+            </div>
+          </button>
+
+        </div>
+      </section>
+
+      <!-- RIGHT COLUMN — SELECTED DISPUTE REVIEW WORKSPACE (62% width, 1px bordered panel #121820) -->
+      <section aria-label="Selected Dispute Review" class="bg-surface-panel border border-border-hairline rounded flex flex-col justify-between overflow-hidden">
+
+        <div>
+          <!-- Panel Header (1px bottom hairline divider) -->
+          <header class="px-5 py-3.5 border-b border-border-hairline flex items-center justify-between gap-4">
+            <h2 class="text-sm font-semibold text-text-primary">
+              <span class="font-mono">DSP-0412</span>
+              <span class="text-text-muted mx-1.5">·</span>
+              <span>Dispute Review</span>
+            </h2>
+            <span class="px-2 py-0.5 rounded bg-amber-tint border border-accent-amber font-mono text-[11px] font-semibold text-amber-text tracking-wide">PENDING</span>
+          </header>
+
+          <div class="p-5 flex flex-col gap-5">
+
+            <!-- Section 1 — Captured Object Snapshot -->
+            <div class="flex flex-col gap-2">
+              <span class="text-xs font-medium text-text-muted">Captured Object Snapshot</span>
+              <div class="relative w-full aspect-video bg-surface-viewport border border-border-hairline rounded-sm overflow-hidden">
+                <img src="https://lh3.googleusercontent.com/aida/ALJJyrB2b9WEuluX9n_pATrXkoZ51MEhBbtceF-XpjXlnoo95wNGRSFLG8TsOsO_gTLgwqzxMPUTu5nGSjBlQEyMxpal2NTxxukX-SIMIXcvzdx2nOJNwm2DEc5raXpnsYuJUKurdNygk59RQIX_O1RqhdHIrZo63x2NRYLmzrv29CMyPnaviel4h5N8xgDzRwxFwg6cXPolL4pngg_y1TTQ-zMYc4uEiHWp1wQ4ujtxcStKdV_y9kqGfBvCC0IZ" alt="Captured inspection chute snapshot of a crushed silver aluminum soda can" class="w-full h-full object-cover select-none">
+
+                <!-- Single Crisp 2px #64748B Bounding Box with Flat Attached Label Tag -->
+                <div style="left: 33.5%; top: 25%; width: 34%; height: 50.5%; border: 2px solid #64748B;" class="absolute pointer-events-none">
+                  <div style="left: -2px; bottom: 100%; background-color: #0B0F14; border: 1px solid #64748B; color: #F8FAFC;" class="absolute px-2 py-0.5 font-mono text-[11px] font-medium whitespace-nowrap tabular-nums">
+                    NON_SEGREGATABLE · 61%
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Section 2 — Metadata Grid (clean 2x2 hairline-divided grid inside a 1px bordered container) -->
+            <div class="bg-surface-app border border-border-hairline rounded grid grid-cols-2">
+              <div class="px-4 py-3 border-b border-r border-border-hairline flex flex-col gap-1">
+                <span class="text-[11px] font-medium text-text-muted">User Note</span>
+                <span class="text-xs text-text-primary">Crushed silver soda can, flattened before drop.</span>
+              </div>
+
+              <div class="px-4 py-3 border-b border-border-hairline flex flex-col gap-1.5">
+                <span class="text-[11px] font-medium text-text-muted">Original AI Category</span>
+                <div>
+                  <span class="inline-block px-2 py-0.5 rounded bg-slate-tint border border-accent-slate font-mono text-[11px] font-semibold text-slate-text">NON_SEGREGATABLE</span>
+                </div>
+              </div>
+
+              <div class="px-4 py-3 border-r border-border-hairline flex flex-col gap-1.5">
+                <span class="text-[11px] font-medium text-text-muted">User Claimed Category</span>
+                <div>
+                  <span class="inline-block px-2 py-0.5 rounded bg-amber-tint border border-accent-amber font-mono text-[11px] font-semibold text-amber-text">METAL</span>
+                </div>
+              </div>
+
+              <div class="px-4 py-3 flex flex-col gap-1">
+                <span class="text-[11px] font-medium text-text-muted">Current Purity Impact</span>
+                <span class="font-mono text-xs font-medium text-text-primary tabular-nums">-4.2% (Restored on approval)</span>
+              </div>
+            </div>
+
+          </div>
+        </div>
+
+        <!-- Section 3 — Resolution Controls (1px top hairline divider) -->
+        <div class="px-5 py-4 border-t border-border-hairline bg-surface-panel flex flex-col gap-4">
+          <div class="grid gap-4" style="grid-template-columns: 35fr 65fr;">
+            <div class="flex flex-col gap-1.5">
+              <label for="true-category" class="text-xs font-medium text-text-muted">True Category</label>
+              <select id="true-category" class="w-full bg-surface-chrome border border-border-hairline rounded px-3 py-2 font-mono text-xs font-medium text-text-primary focus:border-accent-emerald focus:ring-0">
+                <option selected>METAL</option>
+                <option>BIODEGRADABLE</option>
+                <option>NON_BIODEGRADABLE</option>
+                <option>NON_SEGREGATABLE</option>
+              </select>
+            </div>
+
+            <div class="flex flex-col gap-1.5">
+              <label for="resolution-note" class="text-xs font-medium text-text-muted">Resolution Note</label>
+              <input id="resolution-note" type="text" placeholder="Short verification note..." class="w-full bg-surface-chrome border border-border-hairline rounded px-3 py-2 text-xs text-text-primary placeholder-text-muted focus:border-accent-emerald focus:ring-0">
+            </div>
+          </div>
+
+          <div class="flex items-center justify-end gap-3">
+            <button type="button" class="px-4 py-2 rounded bg-red-tint border border-accent-red hover:bg-surface-active text-xs font-semibold text-accent-red transition-colors duration-100 whitespace-nowrap">
+              Reject claim
+            </button>
+            <button type="button" class="px-4 py-2 rounded bg-accent-emerald hover:bg-accent-emerald-hover text-xs font-semibold text-on-emerald transition-colors duration-100 whitespace-nowrap">
+              Approve fix
+            </button>
+          </div>
+        </div>
+
+      </section>
+
+    </main>
+  </div>
+
+  <script>
+    (function () {
+      var toggleBtn = document.getElementById('sidebar-toggle');
+      var closeBtn = document.getElementById('drawer-close');
+      var drawer = document.getElementById('nav-drawer');
+
+      function setDrawer(open) {
+        if (!drawer || !toggleBtn) return;
+        if (open) {
+          drawer.classList.remove('hidden');
+          toggleBtn.setAttribute('aria-expanded', 'true');
+        } else {
+          drawer.classList.add('hidden');
+          toggleBtn.setAttribute('aria-expanded', 'false');
+        }
+      }
+
+      if (toggleBtn && drawer) {
+        toggleBtn.addEventListener('click', function () {
+          setDrawer(drawer.classList.contains('hidden'));
+        });
+      }
+
+      if (closeBtn) {
+        closeBtn.addEventListener('click', function () {
+          setDrawer(false);
+        });
+      }
+    })();
+    (function () {
+      var themeBtn = document.getElementById('theme-toggle');
+      var iconSun = document.getElementById('icon-sun');
+      var iconMoon = document.getElementById('icon-moon');
+      function applyTheme(theme) {
+        if (theme === 'light') {
+          document.documentElement.setAttribute('data-theme', 'light');
+          if (iconSun) iconSun.classList.add('hidden');
+          if (iconMoon) iconMoon.classList.remove('hidden');
+          if (themeBtn) themeBtn.setAttribute('aria-label', 'Switch to dark mode');
+        } else {
+          document.documentElement.removeAttribute('data-theme');
+          if (iconSun) iconSun.classList.remove('hidden');
+          if (iconMoon) iconMoon.classList.add('hidden');
+          if (themeBtn) themeBtn.setAttribute('aria-label', 'Switch to light mode');
+        }
+      }
+      try {
+        var saved = localStorage.getItem('ops-theme');
+        if (saved === 'light') applyTheme('light');
+      } catch (e) {}
+      if (themeBtn) {
+        themeBtn.addEventListener('click', function () {
+          var isLight = document.documentElement.getAttribute('data-theme') === 'light';
+          var next = isLight ? 'dark' : 'light';
+          applyTheme(next);
+          try { localStorage.setItem('ops-theme', next); } catch (e) {}
+        });
+      }
+    })();
+  </script>
+
+
+</body></html>

@@ -1,0 +1,1167 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Remote Bin Control — Smart Waste Bin Operations</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            'surface-app': 'var(--bg-canvas)',
+            'surface-chrome': 'var(--bg-shell)',
+            'surface-panel': 'var(--bg-surface)',
+            'surface-viewport': 'var(--bg-canvas)',
+            'surface-active': 'var(--bg-subtle)',
+            'border-hairline': 'var(--border-outer)',
+            'text-primary': 'var(--text-primary)',
+            'text-secondary': 'var(--text-secondary)',
+            'text-muted': 'var(--text-muted)',
+            'accent-emerald': 'var(--accent-emerald)',
+            'emerald-tint': 'var(--tint-emerald)',
+            'emerald-text': 'var(--text-emerald)',
+            'accent-amber': 'var(--accent-amber)',
+            'amber-tint': 'var(--tint-amber)',
+            'amber-text': 'var(--text-amber)',
+            'accent-cyan': 'var(--accent-cyan)',
+            'cyan-hover': 'var(--accent-cyan-hover)',
+            'on-cyan': 'var(--text-on-accent)',
+            'accent-red': 'var(--accent-red)',
+            'red-hover': 'var(--accent-red-hover)',
+            'red-tint': 'var(--tint-red)',
+            'red-text': 'var(--text-red)',
+            'accent-slateblue': '#5B7FA6',
+            'accent-gray': '#6B7280',
+          },
+          fontFamily: {
+            'sans': ['"IBM Plex Sans"', 'sans-serif'],
+            'mono': ['"IBM Plex Mono"', 'monospace'],
+          },
+          borderRadius: {
+            'sm': '4px',
+            'DEFAULT': '4px',
+            'md': '6px',
+            'full': '9999px',
+          },
+        },
+      },
+    };
+  </script>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&amp;family=IBM+Plex+Sans:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    :root {
+      --bg-canvas: #0B0F14;
+      --bg-shell: #0E1319;
+      --bg-surface: #121820;
+      --bg-subtle: #1A222D;
+      --border-outer: #1F2937;
+      --border-divider: #1F2937;
+      --text-primary: #F8FAFC;
+      --text-muted: #94A3B8;
+      --text-secondary: #9CA3AF;
+      --accent-emerald: #10B981;
+      --accent-amber: #F59E0B;
+      --accent-red: #EF4444;
+      --accent-red-hover: #DC2626;
+      --accent-cyan: #06B6D4;
+      --accent-cyan-hover: #0891B2;
+      --tint-emerald: #0C241C;
+      --text-emerald: #34D399;
+      --tint-amber: #261C0B;
+      --text-amber: #FBBF24;
+      --tint-red: #1F1216;
+      --text-red: #F87171;
+      --text-on-accent: #042F2E;
+    }
+    [data-theme="light"] {
+      --bg-canvas: #F4F6F8;
+      --bg-shell: #F8FAFC;
+      --bg-surface: #FFFFFF;
+      --bg-subtle: #F1F5F9;
+      --border-outer: #CBD5E1;
+      --border-divider: #E2E8F0;
+      --text-primary: #0F172A;
+      --text-muted: #475569;
+      --text-secondary: #334155;
+      --accent-emerald: #059669;
+      --accent-amber: #D97706;
+      --accent-red: #DC2626;
+      --accent-red-hover: #B91C1C;
+      --accent-cyan: #0891B2;
+      --accent-cyan-hover: #0E7490;
+      --tint-emerald: #ECFDF5;
+      --text-emerald: #047857;
+      --tint-amber: #FFFBEB;
+      --text-amber: #B45309;
+      --tint-red: #FEF2F2;
+      --text-red: #B91C1C;
+      --text-on-accent: #FFFFFF;
+    }
+    [data-theme="light"] .divide-border-hairline > :not([hidden]) ~ :not([hidden]),
+    [data-theme="light"] thead tr,
+    [data-theme="light"] .border-b.border-border-hairline,
+    [data-theme="light"] .border-t.border-border-hairline {
+      border-color: var(--border-divider);
+    }
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+  </style>
+</head>
+<body class="bg-surface-app text-text-primary font-sans antialiased">
+
+  <div class="min-h-[1024px] flex flex-col bg-surface-app text-text-primary relative" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <!-- 1. Top Header Bar (56px height, full-width, #0E1319, 1px bottom border) -->
+    <header style="height: 56px;" class="shrink-0 bg-surface-chrome border-b border-border-hairline px-4 flex items-center justify-between gap-4 z-30">
+      <div class="flex items-center gap-3 min-w-0">
+        <button id="sidebar-toggle" type="button" aria-label="Open navigation drawer" aria-expanded="false" class="inline-flex items-center justify-center w-8 h-8 rounded bg-surface-panel border border-border-hairline text-text-secondary hover:text-text-primary hover:bg-surface-active transition-colors duration-100 shrink-0">
+          <span class="material-symbols-outlined text-lg" aria-hidden="true">menu</span>
+        </button>
+
+        <h1 class="text-base font-semibold text-text-primary tracking-tight whitespace-nowrap">Remote Bin Control</h1>
+
+        <span class="text-border-hairline" aria-hidden="true">/</span>
+
+        <span class="font-mono text-xs text-text-muted whitespace-nowrap">BIN-01 · Zone A</span>
+      </div>
+
+      <div class="flex items-center gap-3 shrink-0">
+        <!-- Subtle Connection Indicator -->
+        <div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-surface-panel border border-border-hairline text-xs font-medium text-text-primary">
+          <span class="inline-block w-1.5 h-1.5 rounded-full bg-accent-emerald" aria-hidden="true"></span>
+          <span>Connected</span>
+        </div>
+
+        <!-- Theme Toggle Button (Sun / Moon) -->
+        <button id="theme-toggle" type="button" aria-label="Switch to light mode" class="inline-flex items-center justify-center w-8 h-8 rounded bg-surface-panel border border-border-hairline text-text-muted hover:text-text-primary hover:bg-surface-active transition-colors duration-100">
+          <svg id="icon-sun" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="4"></circle>
+            <path d="M12 2v2"></path>
+            <path d="M12 20v2"></path>
+            <path d="m4.93 4.93 1.41 1.41"></path>
+            <path d="m17.66 17.66 1.41 1.41"></path>
+            <path d="M2 12h2"></path>
+            <path d="M20 12h2"></path>
+            <path d="m6.34 17.66-1.41 1.41"></path>
+            <path d="m19.07 4.93-1.41 1.41"></path>
+          </svg>
+          <svg id="icon-moon" class="hidden" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path>
+          </svg>
+        </button>
+
+        <!-- Notification Bell with Dot + Dropdown Popover -->
+        <div class="relative" id="notif-wrapper">
+          <button id="notif-btn" type="button" aria-label="Notifications" aria-expanded="false" class="relative inline-flex items-center justify-center w-8 h-8 rounded bg-surface-panel border border-border-hairline text-text-secondary hover:text-text-primary hover:bg-surface-active transition-colors duration-100">
+            <span class="material-symbols-outlined text-lg" aria-hidden="true">notifications</span>
+            <span aria-hidden="true" class="absolute top-1.5 right-1.5 w-1.5 h-1.5 rounded-full bg-accent-red"></span>
+          </button>
+          <div id="notif-popover" class="hidden absolute right-0 mt-2 w-72 rounded bg-surface-panel border border-border-hairline z-50 overflow-hidden">
+            <div class="px-3 py-2 border-b border-border-hairline bg-surface-chrome flex items-center justify-between">
+              <span class="text-xs font-semibold text-text-primary">Active Alerts</span>
+              <span class="font-mono text-[11px] text-text-muted">2</span>
+            </div>
+            <div class="divide-y divide-border-hairline">
+              <div class="px-3 py-2.5 flex items-center gap-2.5 text-xs">
+                <span class="inline-block w-1.5 h-1.5 rounded-full bg-accent-amber shrink-0" aria-hidden="true"></span>
+                <span class="text-text-primary font-medium">BIN-01 Metal at 82%</span>
+              </div>
+              <div class="px-3 py-2.5 flex items-center gap-2.5 text-xs">
+                <span class="inline-block w-1.5 h-1.5 rounded-full bg-accent-emerald shrink-0" aria-hidden="true"></span>
+                <span class="text-text-primary font-medium">3 AI disputes awaiting review</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Compact User Pill -->
+        <div class="inline-flex items-center gap-2 px-2.5 py-1 rounded bg-surface-panel border border-border-hairline text-xs">
+          <span class="font-medium text-text-primary whitespace-nowrap">R. Satyajit</span>
+          <span class="text-text-muted" aria-hidden="true">·</span>
+          <span class="font-mono text-[11px] font-medium text-text-secondary tracking-wide">SUPER_ADMIN</span>
+        </div>
+      </div>
+    </header>
+
+    <!-- Slide-Out Left Navigation Drawer (CLOSED by default; main workspace spans full width) -->
+    <aside id="nav-drawer" aria-label="Primary navigation" style="width: 220px; top: 56px; height: calc(100vh - 56px); transform: translateX(-100%); transition: transform 150ms ease;" class="fixed left-0 bg-surface-chrome border-r border-border-hairline flex flex-col justify-between z-40">
+      <div class="py-3 flex flex-col gap-1">
+        <div class="px-4 py-1.5 flex items-center justify-between">
+          <span class="text-[11px] font-semibold uppercase tracking-wider text-text-muted">OPERATIONS</span>
+          <button id="drawer-close" type="button" aria-label="Close navigation drawer" class="text-text-muted hover:text-text-primary p-0.5 rounded">
+            <span class="material-symbols-outlined text-base" aria-hidden="true">close</span>
+          </button>
+        </div>
+
+        <nav class="px-2 flex flex-col gap-0.5">
+          <a href="#home" class="flex items-center gap-2.5 px-2.5 py-2 rounded text-text-secondary hover:bg-surface-active hover:text-text-primary text-sm transition-colors duration-100">
+            <span class="material-symbols-outlined text-[18px] text-text-muted shrink-0" aria-hidden="true">home</span>
+            <span class="truncate">Home</span>
+          </a>
+          <a href="#fleet-3d-bin" class="flex items-center gap-2.5 px-2.5 py-2 rounded text-text-secondary hover:bg-surface-active hover:text-text-primary text-sm transition-colors duration-100">
+            <span class="material-symbols-outlined text-[18px] text-text-muted shrink-0" aria-hidden="true">view_in_ar</span>
+            <span class="truncate">Fleet &amp; 3D Bin</span>
+          </a>
+          <a href="#remote-control" aria-current="page" style="border-left: 2px solid #10B981;" class="flex items-center gap-2.5 px-2.5 py-2 rounded-r bg-surface-active text-text-primary text-sm font-medium">
+            <span class="material-symbols-outlined text-[18px] text-accent-emerald shrink-0" aria-hidden="true">tune</span>
+            <span class="truncate">Remote Control</span>
+          </a>
+          <a href="#live-vision" class="flex items-center gap-2.5 px-2.5 py-2 rounded text-text-secondary hover:bg-surface-active hover:text-text-primary text-sm transition-colors duration-100">
+            <span class="material-symbols-outlined text-[18px] text-text-muted shrink-0" aria-hidden="true">videocam</span>
+            <span class="truncate">Live Vision</span>
+          </a>
+          <a href="#ai-audit" class="flex items-center justify-between gap-2 px-2.5 py-2 rounded text-text-secondary hover:bg-surface-active hover:text-text-primary text-sm transition-colors duration-100">
+            <span class="flex items-center gap-2.5 min-w-0">
+              <span class="material-symbols-outlined text-[18px] text-text-muted shrink-0" aria-hidden="true">fact_check</span>
+              <span class="truncate">AI Audit</span>
+            </span>
+            <span class="px-1.5 py-0.5 rounded bg-surface-panel border border-border-hairline font-mono text-[11px] text-text-secondary tabular-nums">3</span>
+          </a>
+          <a href="#economics" class="flex items-center gap-2.5 px-2.5 py-2 rounded text-text-secondary hover:bg-surface-active hover:text-text-primary text-sm transition-colors duration-100">
+            <span class="material-symbols-outlined text-[18px] text-text-muted shrink-0" aria-hidden="true">payments</span>
+            <span class="truncate">Economics</span>
+          </a>
+          <a href="#employees" class="flex items-center gap-2.5 px-2.5 py-2 rounded text-text-secondary hover:bg-surface-active hover:text-text-primary text-sm transition-colors duration-100">
+            <span class="material-symbols-outlined text-[18px] text-text-muted shrink-0" aria-hidden="true">badge</span>
+            <span class="truncate">Employees</span>
+          </a>
+        </nav>
+      </div>
+
+      <div class="p-2 border-t border-border-hairline flex flex-col gap-0.5">
+        <a href="#profile" class="flex items-center gap-2.5 px-2.5 py-2 rounded text-text-secondary hover:bg-surface-active hover:text-text-primary text-sm transition-colors duration-100">
+          <span class="material-symbols-outlined text-[18px] text-text-muted shrink-0" aria-hidden="true">person</span>
+          <span class="truncate">Profile</span>
+        </a>
+        <button type="button" class="w-full flex items-center gap-2.5 px-2.5 py-2 rounded text-left text-text-secondary hover:bg-surface-active hover:text-text-primary text-sm transition-colors duration-100">
+          <span class="material-symbols-outlined text-[18px] text-text-muted shrink-0" aria-hidden="true">logout</span>
+          <span class="truncate">Sign out</span>
+        </button>
+      </div>
+    </aside>
+
+    <!-- 2. Main Workspace (24px padding, two-row vertical grid with 20px gap) -->
+    <main class="flex-1 w-full p-6 flex flex-col gap-5">
+
+      <!-- TOP ROW: 2 columns (40% left / 60% right, 20px gap, matching heights) -->
+      <div class="grid gap-5 items-stretch" style="grid-template-columns: 40fr 60fr;">
+
+        <!-- LEFT COLUMN (40% width, 1px bordered panel #121820) -->
+        <section aria-label="BIN-01 status preview" class="bg-surface-panel border border-border-hairline rounded flex flex-col overflow-hidden">
+
+          <!-- Header Row (1px bottom hairline divider) -->
+          <header class="px-4 py-3 border-b border-border-hairline flex items-center justify-between gap-3">
+            <div class="flex items-baseline gap-2.5 min-w-0">
+              <h2 class="font-mono text-sm font-semibold text-text-primary whitespace-nowrap">BIN-01</h2>
+              <span class="text-xs text-text-muted truncate">4-Quarter Rotary Bin</span>
+            </div>
+            <div class="flex items-center gap-2 shrink-0">
+              <span id="bin-status-badge" class="px-2 py-0.5 rounded bg-red-tint border border-accent-red font-mono text-[11px] font-semibold text-red-text tracking-wide whitespace-nowrap">FULL_SHUTDOWN</span>
+              <button id="reset-3d-view" type="button" class="px-2.5 py-1 rounded bg-surface-app border border-border-hairline hover:bg-surface-active text-xs font-medium text-text-secondary hover:text-text-primary transition-colors duration-100 whitespace-nowrap">
+                Reset view
+              </button>
+            </div>
+          </header>
+
+          <!-- Center Viewport: Interactive 3D HTML5 Canvas -->
+          <div class="relative flex-1 bg-surface-viewport flex items-center justify-center min-h-[380px] overflow-hidden">
+            <canvas id="bin-3d-canvas" class="w-full h-full block select-none" style="cursor: grab; touch-action: none; min-height: 380px;" aria-label="Interactive 3D 4-quarter cylindrical waste carousel showing Metal at 100%"></canvas>
+            <div class="pointer-events-none absolute bottom-3 left-3 font-mono text-[11px] text-text-muted select-none">
+              Drag to rotate 360° · Scroll to zoom · Double-click to reset
+            </div>
+          </div>
+
+          <!-- Bottom Inline Error Banner (full-width inside panel, 1px solid #EF4444 border, flat #1F1216 fill) -->
+          <div id="lockout-banner" class="p-3 bg-surface-panel border-t border-border-hairline">
+            <div class="w-full px-3 py-2.5 rounded bg-red-tint border border-accent-red flex items-center gap-2.5">
+              <span class="material-symbols-outlined text-[18px] text-accent-red shrink-0" aria-hidden="true">error</span>
+              <p class="text-xs font-medium text-text-primary">BIN-01 locked: Metal reached 100%. Swap bag to restore power.</p>
+            </div>
+          </div>
+        </section>
+
+        <!-- RIGHT COLUMN (60% width, two stacked 1px bordered cards with 20px gap) -->
+        <div class="flex flex-col gap-5">
+
+          <!-- 1. Top Card — "Master Power" -->
+          <section aria-label="Master Power" class="bg-surface-panel border border-border-hairline rounded flex flex-col">
+            <header class="px-5 py-3.5 border-b border-border-hairline">
+              <h2 class="text-sm font-semibold text-text-primary">Master Power</h2>
+            </header>
+
+            <div class="p-5 flex items-center justify-between gap-4">
+              <div class="flex flex-col gap-1">
+                <span class="text-xs font-medium text-text-muted">Current State</span>
+                <span id="power-state-label" class="font-mono text-sm font-semibold text-red-text">OFF (Auto-Locked)</span>
+              </div>
+
+              <div class="flex items-center gap-3 shrink-0">
+                <button id="power-on-btn" type="button" disabled class="px-4 py-2 rounded bg-surface-active border border-border-hairline text-xs font-medium text-text-muted cursor-not-allowed transition-colors duration-100 whitespace-nowrap">
+                  Power on
+                </button>
+                <button id="power-off-btn" type="button" class="px-4 py-2 rounded bg-red-tint border border-accent-red hover:bg-surface-active text-xs font-semibold text-accent-red transition-colors duration-100 whitespace-nowrap">
+                  Power off
+                </button>
+              </div>
+            </div>
+          </section>
+
+          <!-- 2. Bottom Card — "Bag Service & Chassis Lock" -->
+          <section aria-label="Bag Service and Chassis Lock" class="flex-1 bg-surface-panel border border-border-hairline rounded flex flex-col justify-between">
+            <div>
+              <header class="px-5 py-3.5 border-b border-border-hairline">
+                <h2 class="text-sm font-semibold text-text-primary">Bag Service &amp; Chassis Lock</h2>
+              </header>
+
+              <!-- Chassis Row (1px bottom hairline divider) -->
+              <div class="px-5 py-4 border-b border-border-hairline flex items-center justify-between gap-4">
+                <div class="flex items-center gap-3">
+                  <span class="text-sm font-medium text-text-primary">Chassis</span>
+                  <span id="chassis-state-tag" class="px-2 py-0.5 rounded bg-surface-app border border-border-hairline font-mono text-xs font-semibold text-amber-text">LOCKED</span>
+                </div>
+
+                <button id="unlock-bin-btn" type="button" class="px-4 py-2 rounded bg-accent-cyan hover:bg-cyan-hover text-xs font-semibold text-on-cyan transition-colors duration-100 whitespace-nowrap">
+                  Unlock bin
+                </button>
+              </div>
+
+              <!-- Compartment Selection Row -->
+              <div class="p-5 flex flex-col gap-3">
+                <span class="text-xs font-medium text-text-muted">Compartments</span>
+
+                <div class="grid grid-cols-4 gap-3">
+                  <!-- Biodegradable -->
+                  <label class="comp-tile flex items-center gap-2.5 px-3 py-3 rounded bg-surface-app border border-border-hairline hover:border-text-muted cursor-pointer select-none transition-colors duration-100">
+                    <input type="checkbox" data-comp="bio" data-label="Biodegradable" class="comp-checkbox w-4 h-4 rounded-sm bg-surface-panel border-border-hairline text-accent-cyan focus:ring-0 focus:ring-offset-0">
+                    <span class="text-xs font-medium text-text-secondary">Biodegradable</span>
+                  </label>
+
+                  <!-- Non-Biodegradable -->
+                  <label class="comp-tile flex items-center gap-2.5 px-3 py-3 rounded bg-surface-app border border-border-hairline hover:border-text-muted cursor-pointer select-none transition-colors duration-100">
+                    <input type="checkbox" data-comp="nonbio" data-label="Non-Biodegradable" class="comp-checkbox w-4 h-4 rounded-sm bg-surface-panel border-border-hairline text-accent-cyan focus:ring-0 focus:ring-offset-0">
+                    <span class="text-xs font-medium text-text-secondary">Non-Biodegradable</span>
+                  </label>
+
+                  <!-- Metal (Checked State with crisp cyan active border) -->
+                  <label class="comp-tile flex items-center gap-2.5 px-3 py-3 rounded bg-surface-active border border-accent-cyan cursor-pointer select-none transition-colors duration-100">
+                    <input type="checkbox" checked data-comp="metal" data-label="Metal" class="comp-checkbox w-4 h-4 rounded-sm bg-surface-panel border-accent-cyan text-accent-cyan focus:ring-0 focus:ring-offset-0">
+                    <span class="text-xs font-semibold text-text-primary">Metal</span>
+                  </label>
+
+                  <!-- Non-Segregatable -->
+                  <label class="comp-tile flex items-center gap-2.5 px-3 py-3 rounded bg-surface-app border border-border-hairline hover:border-text-muted cursor-pointer select-none transition-colors duration-100">
+                    <input type="checkbox" data-comp="nonseg" data-label="Non-Segregatable" class="comp-checkbox w-4 h-4 rounded-sm bg-surface-panel border-border-hairline text-accent-cyan focus:ring-0 focus:ring-offset-0">
+                    <span class="text-xs font-medium text-text-secondary">Non-Segregatable</span>
+                  </label>
+                </div>
+              </div>
+            </div>
+
+            <!-- Bottom Action Row (1px top hairline divider, right-aligned button pair) -->
+            <div class="px-5 py-4 border-t border-border-hairline flex items-center justify-end gap-3">
+              <button id="reset-bags-btn" type="button" disabled class="px-4 py-2 rounded bg-surface-active border border-border-hairline text-xs font-medium text-text-muted cursor-not-allowed transition-colors duration-100 whitespace-nowrap">
+                Reset bags
+              </button>
+              <button id="lock-bin-btn" type="button" disabled class="px-4 py-2 rounded bg-surface-active border border-border-hairline text-xs font-medium text-text-muted cursor-not-allowed transition-colors duration-100 whitespace-nowrap">
+                Lock bin
+              </button>
+            </div>
+          </section>
+
+        </div>
+      </div>
+
+      <!-- BOTTOM FULL-WIDTH SECTION (1px bordered panel #121820) — "Service History" -->
+      <section aria-label="Service History" class="bg-surface-panel border border-border-hairline rounded flex flex-col overflow-hidden">
+        <header class="px-5 py-3.5 border-b border-border-hairline flex items-center justify-between gap-4">
+          <h2 class="text-sm font-semibold text-text-primary">Service History</h2>
+          <span class="font-mono text-xs text-text-muted">BIN-01 · IST</span>
+        </header>
+
+        <div class="overflow-x-auto">
+          <table class="w-full table-fixed text-left border-collapse">
+            <thead>
+              <tr class="border-b border-border-hairline bg-surface-chrome">
+                <th scope="col" class="w-[18%] px-5 py-2.5 text-[11px] font-semibold uppercase tracking-wider text-text-muted">TIMESTAMP</th>
+                <th scope="col" class="w-[13%] px-5 py-2.5 text-[11px] font-semibold uppercase tracking-wider text-text-muted">EMPLOYEE ID</th>
+                <th scope="col" class="w-[33%] px-5 py-2.5 text-[11px] font-semibold uppercase tracking-wider text-text-muted">ACTION</th>
+                <th scope="col" class="w-[22%] px-5 py-2.5 text-[11px] font-semibold uppercase tracking-wider text-text-muted">COMPARTMENTS RESET</th>
+                <th scope="col" class="w-[14%] px-5 py-2.5 text-[11px] font-semibold uppercase tracking-wider text-text-muted text-right">RESULTING STATE</th>
+              </tr>
+            </thead>
+            <tbody id="service-history-tbody" class="divide-y divide-border-hairline text-xs">
+              <tr class="hover:bg-surface-active transition-colors duration-75">
+                <td class="px-5 py-3 font-mono text-text-secondary tabular-nums whitespace-nowrap">2026-12-06 08:12:04</td>
+                <td class="px-5 py-3 font-mono text-text-muted whitespace-nowrap">SYSTEM</td>
+                <td class="px-5 py-3 text-text-primary font-medium">Auto-shutdown triggered (Metal 100%)</td>
+                <td class="px-5 py-3 text-text-muted">—</td>
+                <td class="px-5 py-3 text-right whitespace-nowrap">
+                  <span class="inline-block px-2 py-0.5 rounded bg-red-tint border border-accent-red font-mono text-[11px] font-semibold text-red-text">FULL_SHUTDOWN</span>
+                </td>
+              </tr>
+              <tr class="hover:bg-surface-active transition-colors duration-75">
+                <td class="px-5 py-3 font-mono text-text-secondary tabular-nums whitespace-nowrap">2026-12-05 18:40:19</td>
+                <td class="px-5 py-3 font-mono text-text-primary whitespace-nowrap">EMP-0002</td>
+                <td class="px-5 py-3 text-text-primary">Chassis locked &amp; power restored</td>
+                <td class="px-5 py-3 text-text-secondary">Biodegradable, Metal</td>
+                <td class="px-5 py-3 text-right whitespace-nowrap">
+                  <span class="inline-block px-2 py-0.5 rounded bg-emerald-tint border border-accent-emerald font-mono text-[11px] font-semibold text-emerald-text">ONLINE</span>
+                </td>
+              </tr>
+              <tr class="hover:bg-surface-active transition-colors duration-75">
+                <td class="px-5 py-3 font-mono text-text-secondary tabular-nums whitespace-nowrap">2026-12-05 18:36:51</td>
+                <td class="px-5 py-3 font-mono text-text-primary whitespace-nowrap">EMP-0002</td>
+                <td class="px-5 py-3 text-text-primary">Unlocked chassis for bag swap</td>
+                <td class="px-5 py-3 text-text-muted">—</td>
+                <td class="px-5 py-3 text-right whitespace-nowrap">
+                  <span class="inline-block px-2 py-0.5 rounded bg-amber-tint border border-accent-amber font-mono text-[11px] font-semibold text-amber-text">MAINTENANCE</span>
+                </td>
+              </tr>
+              <tr class="hover:bg-surface-active transition-colors duration-75">
+                <td class="px-5 py-3 font-mono text-text-secondary tabular-nums whitespace-nowrap">2026-12-04 09:15:30</td>
+                <td class="px-5 py-3 font-mono text-text-primary whitespace-nowrap">EMP-0001</td>
+                <td class="px-5 py-3 text-text-primary">Manual power cycle completed</td>
+                <td class="px-5 py-3 text-text-secondary">Non-Biodegradable</td>
+                <td class="px-5 py-3 text-right whitespace-nowrap">
+                  <span class="inline-block px-2 py-0.5 rounded bg-emerald-tint border border-accent-emerald font-mono text-[11px] font-semibold text-emerald-text">ONLINE</span>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <script>
+    (function () {
+      var toggleBtn = document.getElementById('sidebar-toggle');
+      var closeBtn = document.getElementById('drawer-close');
+      var drawer = document.getElementById('nav-drawer');
+
+      var isDrawerOpen = false;
+      function setDrawer(open) {
+        if (!drawer || !toggleBtn) return;
+        isDrawerOpen = open;
+        drawer.style.transform = open ? 'translateX(0)' : 'translateX(-100%)';
+        toggleBtn.setAttribute('aria-expanded', String(open));
+      }
+
+      if (toggleBtn && drawer) {
+        toggleBtn.addEventListener('click', function () {
+          setDrawer(!isDrawerOpen);
+        });
+      }
+
+      if (closeBtn) {
+        closeBtn.addEventListener('click', function () {
+          setDrawer(false);
+        });
+      }
+
+      var notifBtn = document.getElementById('notif-btn');
+      var notifPopover = document.getElementById('notif-popover');
+      var notifWrapper = document.getElementById('notif-wrapper');
+      if (notifBtn && notifPopover) {
+        notifBtn.addEventListener('click', function (e) {
+          e.stopPropagation();
+          var isHidden = notifPopover.classList.contains('hidden');
+          notifPopover.classList.toggle('hidden', !isHidden);
+          notifBtn.setAttribute('aria-expanded', String(isHidden));
+        });
+        document.addEventListener('click', function (e) {
+          if (notifWrapper && !notifWrapper.contains(e.target)) {
+            notifPopover.classList.add('hidden');
+            notifBtn.setAttribute('aria-expanded', 'false');
+          }
+        });
+        document.addEventListener('keydown', function (e) {
+          if (e.key === 'Escape') {
+            notifPopover.classList.add('hidden');
+            notifBtn.setAttribute('aria-expanded', 'false');
+          }
+        });
+      }
+
+      // Interactive compartment tile border highlight
+      var tiles = document.querySelectorAll('.comp-tile');
+      tiles.forEach(function (tile) {
+        var cb = tile.querySelector('.comp-checkbox');
+        var label = tile.querySelector('span');
+        if (!cb || !label) return;
+        cb.addEventListener('change', function () {
+          if (cb.checked) {
+            tile.classList.remove('bg-surface-app', 'border-border-hairline');
+            tile.classList.add('bg-surface-active', 'border-accent-cyan');
+            label.classList.remove('text-text-secondary', 'font-medium');
+            label.classList.add('text-text-primary', 'font-semibold');
+          } else {
+            tile.classList.remove('bg-surface-active', 'border-accent-cyan');
+            tile.classList.add('bg-surface-app', 'border-border-hairline');
+            label.classList.remove('text-text-primary', 'font-semibold');
+            label.classList.add('text-text-secondary', 'font-medium');
+          }
+        });
+      });
+      // Interactive 3D Bin Canvas Renderer (100% Metal Overflow Lockout)
+      (function () {
+        var canvas = document.getElementById('bin-3d-canvas');
+        if (!canvas) return;
+        var ctx = canvas.getContext('2d');
+        var resetBtn = document.getElementById('reset-3d-view');
+
+        var DEG2RAD = Math.PI / 180;
+        var DEFAULT_YAW = 35 * DEG2RAD;
+        var DEFAULT_PITCH = 24 * DEG2RAD;
+        var DEFAULT_ZOOM = 1.0;
+
+        var yaw = DEFAULT_YAW;
+        var pitch = DEFAULT_PITCH;
+        var zoom = DEFAULT_ZOOM;
+        var vx = 0;
+        var vy = 0;
+        var isDragging = false;
+        var lastX = 0;
+        var lastY = 0;
+        var resetAnim = null;
+        var rafPending = false;
+
+        var R = 132;
+        var R_IN = 16;
+        var H = 206;
+        var Y_BOT = -H / 2;
+        var Y_TOP = H / 2;
+        var CAM_DIST = 720;
+        var SEGS = 10;
+
+        function clamp(v, mn, mx) { return v < mn ? mn : (v > mx ? mx : v); }
+
+        function hexToRgb(hex) {
+          var h = hex.replace('#', '');
+          return [
+            parseInt(h.slice(0, 2), 16),
+            parseInt(h.slice(2, 4), 16),
+            parseInt(h.slice(4, 6), 16)
+          ];
+        }
+
+        function shadeColor(hex, factor, alpha) {
+          var rgb = hexToRgb(hex);
+          var r = clamp(Math.round(rgb[0] * factor), 0, 255);
+          var g = clamp(Math.round(rgb[1] * factor), 0, 255);
+          var b = clamp(Math.round(rgb[2] * factor), 0, 255);
+          return alpha !== undefined && alpha < 1
+            ? 'rgba(' + r + ',' + g + ',' + b + ',' + alpha + ')'
+            : 'rgb(' + r + ',' + g + ',' + b + ')';
+        }
+
+        function getThemePalette() {
+          var isLight = document.documentElement.getAttribute('data-theme') === 'light';
+          return isLight ? {
+            bg: '#F4F6F8',
+            baseDisc: '#E2E8F0',
+            wireRing: '#94A3B8',
+            wireGuide: '#CBD5E1',
+            wireOuter: '#64748B',
+            ring80: '#D97706',
+            chuteStroke: '#059669',
+            degText: '#475569',
+            bio: '#059669',
+            metal: '#D97706',
+            nonbio: '#2563EB',
+            nonseg: '#475569',
+            overflowRed: '#DC2626',
+          } : {
+            bg: '#0B0F14',
+            baseDisc: '#121820',
+            wireRing: '#374151',
+            wireGuide: '#1F2937',
+            wireOuter: '#4B5563',
+            ring80: '#F59E0B',
+            chuteStroke: '#10B981',
+            degText: '#94A3B8',
+            bio: '#10B981',
+            metal: '#F59E0B',
+            nonbio: '#3B82F6',
+            nonseg: '#64748B',
+            overflowRed: '#EF4444',
+          };
+        }
+
+        var w = 480, h = 380, dpr = 1;
+        function resize() {
+          var rect = canvas.parentElement.getBoundingClientRect();
+          w = Math.max(200, Math.floor(rect.width));
+          h = Math.max(200, Math.floor(rect.height));
+          dpr = Math.min(window.devicePixelRatio || 1, 2);
+          canvas.width = w * dpr;
+          canvas.height = h * dpr;
+          render();
+        }
+
+        function rotatePoint(x, y, z, cy, sy, cp, sp) {
+          var x1 = x * cy + z * sy;
+          var z1 = -x * sy + z * cy;
+          var y1 = y;
+          var y2 = y1 * cp - z1 * sp;
+          var z2 = y1 * sp + z1 * cp;
+          return { x: x1, y: y2, z: z2 };
+        }
+
+        function project(pt, baseScale) {
+          var s = (CAM_DIST / (CAM_DIST - pt.z)) * zoom * baseScale;
+          return {
+            sx: w * 0.5 + pt.x * s,
+            sy: h * 0.5 - pt.y * s,
+            z: pt.z
+          };
+        }
+
+        function lightFactor(nx, ny, nz, cy, sy, cp, sp) {
+          var n = rotatePoint(nx, ny, nz, cy, sy, cp, sp);
+          var dot = n.x * -0.32 + n.y * 0.78 + n.z * 0.54;
+          return clamp(0.86 + dot * 0.22, 0.68, 1.12);
+        }
+
+        function render() {
+          rafPending = false;
+          var pal = getThemePalette();
+          ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+          ctx.fillStyle = pal.bg;
+          ctx.fillRect(0, 0, w, h);
+
+          var baseScale = Math.min(w, h) / 480;
+          var cy = Math.cos(yaw), sy = Math.sin(yaw);
+          var cp = Math.cos(pitch), sp = Math.sin(pitch);
+
+          var drawList = [];
+
+          function addPoly(pts3d, nx, ny, nz, baseHex, strokeHex, alpha, zBias) {
+            var proj = [];
+            var zSum = 0;
+            for (var i = 0; i < pts3d.length; i++) {
+              var r = rotatePoint(pts3d[i][0], pts3d[i][1], pts3d[i][2], cy, sy, cp, sp);
+              var p = project(r, baseScale);
+              proj.push(p);
+              zSum += p.z;
+            }
+            var lf = lightFactor(nx, ny, nz, cy, sy, cp, sp);
+            drawList.push({
+              type: 'poly',
+              pts: proj,
+              z: (zSum / pts3d.length) + (zBias || 0),
+              fill: shadeColor(baseHex, lf, alpha),
+              stroke: strokeHex ? shadeColor(strokeHex, Math.min(lf + 0.14, 1.22), 0.7) : null,
+            });
+          }
+
+          function addLine(p1, p2, color, width, dash, zBias) {
+            var r1 = rotatePoint(p1[0], p1[1], p1[2], cy, sy, cp, sp);
+            var r2 = rotatePoint(p2[0], p2[1], p2[2], cy, sy, cp, sp);
+            var s1 = project(r1, baseScale);
+            var s2 = project(r2, baseScale);
+            drawList.push({
+              type: 'line',
+              x1: s1.sx, y1: s1.sy,
+              x2: s2.sx, y2: s2.sy,
+              z: ((s1.z + s2.z) * 0.5) + (zBias || 0),
+              color: color,
+              width: width || 1,
+              dash: dash || null
+            });
+          }
+
+          var discPts = [];
+          for (var i = 0; i < 36; i++) {
+            var a = (i / 36) * Math.PI * 2;
+            discPts.push([Math.cos(a) * R, Y_BOT - 1, Math.sin(a) * R]);
+          }
+          addPoly(discPts, 0, -1, 0, pal.baseDisc, pal.wireRing, 0.9, -4);
+
+          var compVals = window.__remoteBinVals || { bio: 41, nonbio: 54, metal: 100, nonseg: 18 };
+          var quads = [
+            { key: 'bio', label: 'BIO', a0: Math.PI * 0.5, a1: Math.PI, pct: compVals.bio, color: pal.bio },
+            { key: 'nonseg', label: 'NON-SEG', a0: 0, a1: Math.PI * 0.5, pct: compVals.nonseg, color: pal.nonseg },
+            { key: 'metal', label: 'METAL', a0: Math.PI * 1.5, a1: Math.PI * 2, pct: compVals.metal, color: pal.metal },
+            { key: 'nonbio', label: 'NON-BIO', a0: Math.PI, a1: Math.PI * 1.5, pct: compVals.nonbio, color: pal.nonbio },
+          ];
+
+          quads.forEach(function (q) {
+            var fillH = Math.max((clamp(q.pct, 0, 100) / 100) * H, 2);
+            var y0 = Y_BOT;
+            var y1 = Y_BOT + fillH;
+            var da = (q.a1 - q.a0) / SEGS;
+
+            for (var s = 0; s < SEGS; s++) {
+              var aA = q.a0 + s * da;
+              var aB = q.a0 + (s + 1) * da;
+              var caA = Math.cos(aA), saA = Math.sin(aA);
+              var caB = Math.cos(aB), saB = Math.sin(aB);
+              var midA = (aA + aB) * 0.5;
+              var nmx = Math.cos(midA), nmz = Math.sin(midA);
+
+              addPoly(
+                [[caA * R, y0, saA * R], [caB * R, y0, saB * R], [caB * R, y1, saB * R], [caA * R, y1, saA * R]],
+                nmx, 0, nmz, q.color, q.color, 0.88
+              );
+              addPoly(
+                [[caA * R_IN, y0, saA * R_IN], [caA * R_IN, y1, saA * R_IN], [caB * R_IN, y1, saB * R_IN], [caB * R_IN, y0, saB * R_IN]],
+                -nmx, 0, -nmz, q.color, null, 0.8
+              );
+              addPoly(
+                [[caA * R_IN, y1, saA * R_IN], [caA * R, y1, saA * R], [caB * R, y1, saB * R], [caB * R_IN, y1, saB * R_IN]],
+                0, 1, 0, q.color, q.color, 0.94
+              );
+              addPoly(
+                [[caA * R_IN, y0, saA * R_IN], [caB * R_IN, y0, saB * R_IN], [caB * R, y0, saB * R], [caA * R, y0, saA * R]],
+                0, -1, 0, q.color, null, 0.82
+              );
+            }
+
+            var c0 = Math.cos(q.a0), s0 = Math.sin(q.a0);
+            addPoly(
+              [[c0 * R_IN, y0, s0 * R_IN], [c0 * R, y0, s0 * R], [c0 * R, y1, s0 * R], [c0 * R_IN, y1, s0 * R_IN]],
+              -s0, 0, c0, q.color, q.color, 0.84
+            );
+            var c1 = Math.cos(q.a1), s1 = Math.sin(q.a1);
+            addPoly(
+              [[c1 * R_IN, y0, s1 * R_IN], [c1 * R_IN, y1, s1 * R_IN], [c1 * R, y1, s1 * R], [c1 * R, y0, s1 * R]],
+              s1, 0, -c1, q.color, q.color, 0.84
+            );
+          });
+
+          function addRing(yVal, radius, color, width, dash, zBias, startA, endA) {
+            var steps = 36;
+            var aStart = startA !== undefined ? startA : 0;
+            var aEnd = endA !== undefined ? endA : Math.PI * 2;
+            var segCount = Math.max(8, Math.round(steps * ((aEnd - aStart) / (Math.PI * 2))));
+            for (var i = 0; i < segCount; i++) {
+              var a1 = aStart + (i / segCount) * (aEnd - aStart);
+              var a2 = aStart + ((i + 1) / segCount) * (aEnd - aStart);
+              addLine(
+                [Math.cos(a1) * radius, yVal, Math.sin(a1) * radius],
+                [Math.cos(a2) * radius, yVal, Math.sin(a2) * radius],
+                color, width, dash, zBias
+              );
+            }
+          }
+
+          addRing(Y_BOT, R * 1.2, pal.wireGuide, 1, [3, 4], -3);
+          addRing(Y_BOT, R, pal.wireOuter, 1.5, null, 2);
+          addRing(Y_BOT + H * 0.5, R, pal.wireRing, 1, [4, 4], 2);
+          addRing(Y_BOT + H * 0.8, R, pal.ring80, 1, [4, 4], 2);
+          addRing(Y_TOP, R, pal.wireOuter, 1.5, null, 3);
+          addRing(Y_TOP, R_IN, pal.chuteStroke, 1.5, null, 4);
+
+          [0, Math.PI * 0.5, Math.PI, Math.PI * 1.5].forEach(function (ang) {
+            var cx = Math.cos(ang), cz = Math.sin(ang);
+            addLine([cx * R, Y_BOT, cz * R], [cx * R, Y_TOP, cz * R], pal.wireOuter, 1.3, null, 2);
+            addLine([cx * R_IN, Y_BOT, cz * R_IN], [cx * R_IN, Y_TOP, cz * R_IN], pal.wireRing, 1, [3, 3], 1);
+          });
+
+          // Crisp 2px #EF4444 / #DC2626 red top-rim warning ring on Metal when at 100%
+          if (compVals.metal >= 99.5) {
+            addRing(Y_TOP, R, pal.overflowRed, 2.2, null, 6, Math.PI * 1.5, Math.PI * 2);
+            addLine([0, Y_TOP, -R_IN], [0, Y_TOP, -R], pal.overflowRed, 2.2, null, 6);
+            addLine([R_IN, Y_TOP, 0], [R, Y_TOP, 0], pal.overflowRed, 2.2, null, 6);
+          }
+
+          drawList.sort(function (a, b) { return a.z - b.z; });
+
+          for (var i = 0; i < drawList.length; i++) {
+            var item = drawList[i];
+            if (item.type === 'poly') {
+              ctx.beginPath();
+              ctx.moveTo(item.pts[0].sx, item.pts[0].sy);
+              for (var k = 1; k < item.pts.length; k++) {
+                ctx.lineTo(item.pts[k].sx, item.pts[k].sy);
+              }
+              ctx.closePath();
+              ctx.fillStyle = item.fill;
+              ctx.fill();
+              if (item.stroke) {
+                ctx.strokeStyle = item.stroke;
+                ctx.lineWidth = 0.75;
+                ctx.stroke();
+              }
+            } else {
+              ctx.save();
+              ctx.beginPath();
+              if (item.dash) ctx.setLineDash(item.dash);
+              ctx.moveTo(item.x1, item.y1);
+              ctx.lineTo(item.x2, item.y2);
+              ctx.strokeStyle = item.color;
+              ctx.lineWidth = item.width;
+              ctx.stroke();
+              ctx.restore();
+            }
+          }
+
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+
+          function drawLabelPill(text, x, y, color, bold) {
+            ctx.font = (bold ? '600 ' : '500 ') + '11px "IBM Plex Mono", monospace';
+            var tw = ctx.measureText(text).width;
+            var pw = tw + 10;
+            var ph = 18;
+            ctx.fillStyle = pal.bg === '#F4F6F8' ? 'rgba(244,246,248,0.88)' : 'rgba(11,15,20,0.86)';
+            ctx.fillRect(x - pw * 0.5, y - ph * 0.5, pw, ph);
+            ctx.fillStyle = color;
+            ctx.fillText(text, x, y);
+          }
+
+          var degMarkers = [
+            { a: Math.PI * 1.5, txt: '000°', y: Y_TOP + 22 },
+            { a: 0, txt: '090° · LOCKED', y: Y_BOT + H * 0.5, bold: true, color: pal.overflowRed },
+            { a: Math.PI * 0.5, txt: '180°', y: Y_BOT - 22 },
+            { a: Math.PI, txt: '270°', y: Y_BOT + H * 0.5 },
+          ];
+          degMarkers.forEach(function (m) {
+            var r = rotatePoint(Math.cos(m.a) * (R * 1.3), m.y, Math.sin(m.a) * (R * 1.3), cy, sy, cp, sp);
+            var p = project(r, baseScale);
+            drawLabelPill(m.txt, p.sx, p.sy, m.color || pal.degText, m.bold);
+          });
+
+          quads.forEach(function (q) {
+            var midA = (q.a0 + q.a1) * 0.5;
+            var fillY = Y_BOT + Math.max((q.pct / 100) * H, 12);
+            var r = rotatePoint(Math.cos(midA) * (R * 1.28), fillY, Math.sin(midA) * (R * 1.28), cy, sy, cp, sp);
+            var p = project(r, baseScale);
+            drawLabelPill(q.label + ' · ' + q.pct + '%', p.sx, p.sy, q.color, true);
+          });
+        }
+
+        function tick() {
+          if (resetAnim) {
+            var t = Math.min((performance.now() - resetAnim.start) / 380, 1);
+            var ease = 1 - Math.pow(1 - t, 3);
+            yaw = resetAnim.y0 + (DEFAULT_YAW - resetAnim.y0) * ease;
+            pitch = resetAnim.p0 + (DEFAULT_PITCH - resetAnim.p0) * ease;
+            zoom = resetAnim.z0 + (DEFAULT_ZOOM - resetAnim.z0) * ease;
+            render();
+            if (t < 1) {
+              requestAnimationFrame(tick);
+            } else {
+              resetAnim = null;
+            }
+            return;
+          }
+          if (!isDragging && (Math.abs(vx) > 0.0004 || Math.abs(vy) > 0.0004)) {
+            yaw += vx;
+            pitch = clamp(pitch + vy, -85 * DEG2RAD, 85 * DEG2RAD);
+            vx *= 0.92;
+            vy *= 0.92;
+            render();
+            requestAnimationFrame(tick);
+            return;
+          }
+          vx = 0;
+          vy = 0;
+          render();
+        }
+
+        function requestRender() {
+          if (!rafPending) {
+            rafPending = true;
+            requestAnimationFrame(tick);
+          }
+        }
+
+        function triggerReset() {
+          vx = 0;
+          vy = 0;
+          var twoPi = Math.PI * 2;
+          var normYaw = ((yaw - DEFAULT_YAW) % twoPi + twoPi) % twoPi;
+          if (normYaw > Math.PI) normYaw -= twoPi;
+          yaw = DEFAULT_YAW + normYaw;
+          resetAnim = { start: performance.now(), y0: yaw, p0: pitch, z0: zoom };
+          requestAnimationFrame(tick);
+        }
+
+        canvas.addEventListener('pointerdown', function (e) {
+          resetAnim = null;
+          isDragging = true;
+          vx = 0;
+          vy = 0;
+          lastX = e.clientX;
+          lastY = e.clientY;
+          canvas.style.cursor = 'grabbing';
+          if (canvas.setPointerCapture) canvas.setPointerCapture(e.pointerId);
+        });
+
+        canvas.addEventListener('pointermove', function (e) {
+          if (!isDragging) return;
+          var dx = e.clientX - lastX;
+          var dy = e.clientY - lastY;
+          lastX = e.clientX;
+          lastY = e.clientY;
+          var dyaw = dx * 0.0085;
+          var dpitch = dy * 0.0075;
+          yaw += dyaw;
+          pitch = clamp(pitch + dpitch, -85 * DEG2RAD, 85 * DEG2RAD);
+          vx = dyaw * 0.65;
+          vy = dpitch * 0.65;
+          requestRender();
+        });
+
+        function endDrag(e) {
+          if (!isDragging) return;
+          isDragging = false;
+          canvas.style.cursor = 'grab';
+          if (canvas.releasePointerCapture && e && e.pointerId !== undefined) {
+            try { canvas.releasePointerCapture(e.pointerId); } catch (err) {}
+          }
+          requestRender();
+        }
+
+        canvas.addEventListener('pointerup', endDrag);
+        canvas.addEventListener('pointercancel', endDrag);
+
+        canvas.addEventListener('wheel', function (e) {
+          e.preventDefault();
+          resetAnim = null;
+          zoom = clamp(zoom - e.deltaY * 0.001, 0.7, 1.6);
+          requestRender();
+        }, { passive: false });
+
+        canvas.addEventListener('dblclick', triggerReset);
+        if (resetBtn) resetBtn.addEventListener('click', triggerReset);
+
+        var obs = new MutationObserver(function () { requestRender(); });
+        obs.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+
+        if (window.ResizeObserver) {
+          new ResizeObserver(function () { requestAnimationFrame(resize); }).observe(canvas.parentElement);
+        } else {
+          window.addEventListener('resize', resize);
+        }
+        window.__remoteBinRender = requestRender;
+        resize();
+      })();
+
+      // Interactive Lockout Recovery Workflow
+      (function () {
+        window.__remoteBinVals = { bio: 41, nonbio: 54, metal: 100, nonseg: 18 };
+        var isUnlocked = false;
+        var isOnline = false;
+
+        var binStatusBadge = document.getElementById('bin-status-badge');
+        var lockoutBanner = document.getElementById('lockout-banner');
+        var powerStateLabel = document.getElementById('power-state-label');
+        var powerOnBtn = document.getElementById('power-on-btn');
+        var powerOffBtn = document.getElementById('power-off-btn');
+        var chassisTag = document.getElementById('chassis-state-tag');
+        var unlockBtn = document.getElementById('unlock-bin-btn');
+        var resetBagsBtn = document.getElementById('reset-bags-btn');
+        var lockBinBtn = document.getElementById('lock-bin-btn');
+        var historyTbody = document.getElementById('service-history-tbody');
+
+        var toastEl = document.createElement('div');
+        toastEl.id = 'ops-toast';
+        toastEl.className = 'hidden fixed bottom-5 right-5 z-50 px-4 py-2.5 rounded bg-surface-panel border border-border-hairline text-xs font-medium text-text-primary flex items-center gap-2';
+        document.body.appendChild(toastEl);
+        var toastTimer = null;
+
+        function showToast(msg, accentClass) {
+          toastEl.innerHTML = '<span class="inline-block w-1.5 h-1.5 rounded-full ' + (accentClass || 'bg-accent-emerald') + '"></span><span>' + msg + '</span>';
+          toastEl.classList.remove('hidden');
+          if (toastTimer) clearTimeout(toastTimer);
+          toastTimer = setTimeout(function () {
+            toastEl.classList.add('hidden');
+          }, 3000);
+        }
+
+        function formatNowIST() {
+          var d = new Date();
+          var pad = function (n) { return n < 10 ? '0' + n : String(n); };
+          return '2026-12-06 ' + pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds());
+        }
+
+        function prependHistory(empId, action, compartments, stateText, stateType) {
+          if (!historyTbody) return;
+          var badgeCls = stateType === 'ONLINE'
+            ? 'bg-emerald-tint border-accent-emerald text-emerald-text'
+            : (stateType === 'MAINTENANCE' ? 'bg-amber-tint border-accent-amber text-amber-text' : 'bg-red-tint border-accent-red text-red-text');
+          var tr = document.createElement('tr');
+          tr.className = 'hover:bg-surface-active transition-colors duration-75';
+          tr.innerHTML =
+            '<td class="px-5 py-3 font-mono text-text-secondary tabular-nums whitespace-nowrap">' + formatNowIST() + '</td>' +
+            '<td class="px-5 py-3 font-mono text-text-primary whitespace-nowrap">' + empId + '</td>' +
+            '<td class="px-5 py-3 text-text-primary font-medium">' + action + '</td>' +
+            '<td class="px-5 py-3 text-text-secondary">' + compartments + '</td>' +
+            '<td class="px-5 py-3 text-right whitespace-nowrap"><span class="inline-block px-2 py-0.5 rounded border font-mono text-[11px] font-semibold ' + badgeCls + '">' + stateText + '</span></td>';
+          historyTbody.insertBefore(tr, historyTbody.firstChild);
+        }
+
+        function hasOverflow() {
+          var v = window.__remoteBinVals;
+          return v.bio >= 100 || v.nonbio >= 100 || v.metal >= 100 || v.nonseg >= 100;
+        }
+
+        function syncButtons() {
+          if (unlockBtn) {
+            unlockBtn.disabled = isUnlocked;
+            unlockBtn.className = isUnlocked
+              ? 'px-4 py-2 rounded bg-surface-active border border-border-hairline text-xs font-medium text-text-muted cursor-not-allowed transition-colors duration-100 whitespace-nowrap'
+              : 'px-4 py-2 rounded bg-accent-cyan hover:bg-cyan-hover text-xs font-semibold text-on-cyan transition-colors duration-100 whitespace-nowrap';
+          }
+          if (resetBagsBtn) {
+            resetBagsBtn.disabled = !isUnlocked;
+            resetBagsBtn.className = isUnlocked
+              ? 'px-4 py-2 rounded bg-surface-app border border-border-hairline hover:bg-surface-active text-xs font-medium text-text-primary transition-colors duration-100 whitespace-nowrap'
+              : 'px-4 py-2 rounded bg-surface-active border border-border-hairline text-xs font-medium text-text-muted cursor-not-allowed transition-colors duration-100 whitespace-nowrap';
+          }
+          if (lockBinBtn) {
+            lockBinBtn.disabled = !isUnlocked;
+            lockBinBtn.className = isUnlocked
+              ? 'px-4 py-2 rounded bg-surface-app border border-border-hairline hover:bg-surface-active text-xs font-medium text-text-primary transition-colors duration-100 whitespace-nowrap'
+              : 'px-4 py-2 rounded bg-surface-active border border-border-hairline text-xs font-medium text-text-muted cursor-not-allowed transition-colors duration-100 whitespace-nowrap';
+          }
+          var canPowerOn = !isUnlocked && !hasOverflow() && !isOnline;
+          if (powerOnBtn) {
+            powerOnBtn.disabled = !canPowerOn;
+            powerOnBtn.className = canPowerOn
+              ? 'px-4 py-2 rounded bg-accent-emerald hover:opacity-90 text-xs font-semibold text-white transition-colors duration-100 whitespace-nowrap'
+              : 'px-4 py-2 rounded bg-surface-active border border-border-hairline text-xs font-medium text-text-muted cursor-not-allowed transition-colors duration-100 whitespace-nowrap';
+          }
+        }
+
+        if (unlockBtn) {
+          unlockBtn.addEventListener('click', function () {
+            isUnlocked = true;
+            if (chassisTag) {
+              chassisTag.textContent = 'UNLOCKED';
+              chassisTag.className = 'px-2 py-0.5 rounded bg-surface-app border border-accent-cyan font-mono text-xs font-semibold text-accent-cyan';
+            }
+            syncButtons();
+            showToast('Chassis UNLOCKED for bag service', 'bg-accent-cyan');
+          });
+        }
+
+        if (resetBagsBtn) {
+          resetBagsBtn.addEventListener('click', function () {
+            var checked = document.querySelectorAll('.comp-checkbox:checked');
+            if (!checked.length) {
+              showToast('Select at least one compartment to reset', 'bg-accent-amber');
+              return;
+            }
+            var resetNames = [];
+            checked.forEach(function (cb) {
+              var key = cb.getAttribute('data-comp');
+              var label = cb.getAttribute('data-label');
+              if (key && window.__remoteBinVals.hasOwnProperty(key)) {
+                window.__remoteBinVals[key] = 0;
+              }
+              if (label) resetNames.push(label);
+              cb.checked = false;
+              var tile = cb.closest('.comp-tile');
+              var span = tile ? tile.querySelector('span') : null;
+              if (tile) {
+                tile.classList.remove('bg-surface-active', 'border-accent-cyan');
+                tile.classList.add('bg-surface-app', 'border-border-hairline');
+              }
+              if (span) {
+                span.classList.remove('text-text-primary', 'font-semibold');
+                span.classList.add('text-text-secondary', 'font-medium');
+              }
+            });
+
+            if (window.__remoteBinRender) window.__remoteBinRender();
+            if (!hasOverflow() && lockoutBanner) {
+              lockoutBanner.classList.add('hidden');
+            }
+            prependHistory('EMP-0001', 'Reset compartment bags', resetNames.join(', '), 'MAINTENANCE', 'MAINTENANCE');
+            showToast('Reset bags: ' + resetNames.join(', '), 'bg-accent-emerald');
+          });
+        }
+
+        if (lockBinBtn) {
+          lockBinBtn.addEventListener('click', function () {
+            isUnlocked = false;
+            if (chassisTag) {
+              chassisTag.textContent = 'LOCKED';
+              chassisTag.className = 'px-2 py-0.5 rounded bg-surface-app border border-border-hairline font-mono text-xs font-semibold text-amber-text';
+            }
+            syncButtons();
+            showToast(hasOverflow() ? 'Chassis LOCKED (overflow remains)' : 'Chassis LOCKED — ready to Power on', 'bg-accent-amber');
+          });
+        }
+
+        if (powerOnBtn) {
+          powerOnBtn.addEventListener('click', function () {
+            if (isUnlocked || hasOverflow()) return;
+            isOnline = true;
+            if (powerStateLabel) {
+              powerStateLabel.textContent = 'ONLINE';
+              powerStateLabel.className = 'font-mono text-sm font-semibold text-emerald-text';
+            }
+            if (binStatusBadge) {
+              binStatusBadge.textContent = 'ONLINE';
+              binStatusBadge.className = 'px-2 py-0.5 rounded bg-emerald-tint border border-accent-emerald font-mono text-[11px] font-semibold text-emerald-text tracking-wide whitespace-nowrap';
+            }
+            prependHistory('EMP-0001', 'Chassis locked & power restored', '—', 'ONLINE', 'ONLINE');
+            syncButtons();
+            showToast('BIN-01 Master Power ONLINE', 'bg-accent-emerald');
+          });
+        }
+
+        if (powerOffBtn) {
+          powerOffBtn.addEventListener('click', function () {
+            if (!isOnline) {
+              showToast('Master Power is already OFF', 'bg-accent-red');
+              return;
+            }
+            isOnline = false;
+            if (powerStateLabel) {
+              powerStateLabel.textContent = 'OFF (Manual)';
+              powerStateLabel.className = 'font-mono text-sm font-semibold text-red-text';
+            }
+            if (binStatusBadge) {
+              binStatusBadge.textContent = 'FULL_SHUTDOWN';
+              binStatusBadge.className = 'px-2 py-0.5 rounded bg-red-tint border border-accent-red font-mono text-[11px] font-semibold text-red-text tracking-wide whitespace-nowrap';
+            }
+            prependHistory('EMP-0001', 'Manual power shutdown', '—', 'FULL_SHUTDOWN', 'FULL_SHUTDOWN');
+            syncButtons();
+            showToast('BIN-01 Master Power turned OFF', 'bg-accent-red');
+          });
+        }
+
+        syncButtons();
+      })();
+    })();
+    (function () {
+      var themeBtn = document.getElementById('theme-toggle');
+      var iconSun = document.getElementById('icon-sun');
+      var iconMoon = document.getElementById('icon-moon');
+      function applyTheme(theme) {
+        if (theme === 'light') {
+          document.documentElement.setAttribute('data-theme', 'light');
+          if (iconSun) iconSun.classList.add('hidden');
+          if (iconMoon) iconMoon.classList.remove('hidden');
+          if (themeBtn) themeBtn.setAttribute('aria-label', 'Switch to dark mode');
+        } else {
+          document.documentElement.removeAttribute('data-theme');
+          if (iconSun) iconSun.classList.remove('hidden');
+          if (iconMoon) iconMoon.classList.add('hidden');
+          if (themeBtn) themeBtn.setAttribute('aria-label', 'Switch to light mode');
+        }
+      }
+      try {
+        var saved = localStorage.getItem('ops-theme');
+        if (saved === 'light') applyTheme('light');
+      } catch (e) {}
+      if (themeBtn) {
+        themeBtn.addEventListener('click', function () {
+          var isLight = document.documentElement.getAttribute('data-theme') === 'light';
+          var next = isLight ? 'dark' : 'light';
+          applyTheme(next);
+          try { localStorage.setItem('ops-theme', next); } catch (e) {}
+        });
+      }
+    })();
+  </script>
+
+
+</body></html>

@@ -1,0 +1,1068 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Fleet &amp; 3D Bin — Smart Waste Bin Operations</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            'surface-app': 'var(--bg-canvas)',
+            'surface-chrome': 'var(--bg-shell)',
+            'surface-panel': 'var(--bg-surface)',
+            'surface-viewport': 'var(--bg-canvas)',
+            'surface-active': 'var(--bg-subtle)',
+            'border-hairline': 'var(--border-outer)',
+            'text-primary': 'var(--text-primary)',
+            'text-secondary': 'var(--text-secondary)',
+            'text-muted': 'var(--text-muted)',
+            'accent-emerald': 'var(--accent-emerald)',
+            'accent-emerald-hover': 'var(--accent-emerald-hover)',
+            'on-emerald': 'var(--text-on-accent)',
+            'accent-amber': 'var(--accent-amber)',
+            'amber-tint': 'var(--tint-amber)',
+            'amber-text': 'var(--text-amber)',
+            'accent-slateblue': '#5B7FA6',
+            'accent-gray': '#6B7280',
+            'accent-red': 'var(--accent-red)',
+            'bar-track': 'var(--bar-track)',
+          },
+          fontFamily: {
+            'sans': ['"IBM Plex Sans"', 'sans-serif'],
+            'mono': ['"IBM Plex Mono"', 'monospace'],
+          },
+          borderRadius: {
+            'sm': '4px',
+            'DEFAULT': '4px',
+            'md': '6px',
+            'full': '9999px',
+          },
+        },
+      },
+    };
+  </script>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&amp;family=IBM+Plex+Sans:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    :root {
+      --bg-canvas: #0B0F14;
+      --bg-shell: #0E1319;
+      --bg-surface: #121820;
+      --bg-subtle: #1A222D;
+      --border-outer: #1F2937;
+      --border-divider: #1F2937;
+      --text-primary: #F8FAFC;
+      --text-muted: #94A3B8;
+      --text-secondary: #9CA3AF;
+      --accent-emerald: #10B981;
+      --accent-emerald-hover: #059669;
+      --accent-amber: #F59E0B;
+      --accent-red: #EF4444;
+      --tint-amber: #261C0B;
+      --text-amber: #FBBF24;
+      --bar-track: #1A222D;
+      --text-on-accent: #022C22;
+    }
+    [data-theme="light"] {
+      --bg-canvas: #F4F6F8;
+      --bg-shell: #F8FAFC;
+      --bg-surface: #FFFFFF;
+      --bg-subtle: #F1F5F9;
+      --border-outer: #CBD5E1;
+      --border-divider: #E2E8F0;
+      --text-primary: #0F172A;
+      --text-muted: #475569;
+      --text-secondary: #334155;
+      --accent-emerald: #059669;
+      --accent-emerald-hover: #047857;
+      --accent-amber: #D97706;
+      --accent-red: #DC2626;
+      --tint-amber: #FFFBEB;
+      --text-amber: #B45309;
+      --bar-track: #E2E8F0;
+      --text-on-accent: #FFFFFF;
+    }
+    [data-theme="light"] .divide-border-hairline > :not([hidden]) ~ :not([hidden]),
+    [data-theme="light"] thead tr,
+    [data-theme="light"] .border-b.border-border-hairline,
+    [data-theme="light"] .border-t.border-border-hairline {
+      border-color: var(--border-divider);
+    }
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+  </style>
+</head>
+<body class="bg-surface-app text-text-primary font-sans antialiased">
+
+  <div class="min-h-[1024px] flex flex-col bg-surface-app text-text-primary" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <!-- 1. Top Header Bar (56px height, full-width, #0E1319, 1px bottom border) -->
+    <header style="height: 56px;" class="shrink-0 bg-surface-chrome border-b border-border-hairline px-4 flex items-center justify-between gap-4 z-20">
+      <div class="flex items-center gap-3 min-w-0">
+        <button id="sidebar-toggle" type="button" aria-label="Collapse or expand navigation sidebar" aria-expanded="true" class="inline-flex items-center justify-center w-8 h-8 rounded bg-surface-panel border border-border-hairline text-text-secondary hover:text-text-primary hover:bg-surface-active transition-colors duration-100 shrink-0">
+          <span class="material-symbols-outlined text-lg" aria-hidden="true">menu</span>
+        </button>
+
+        <h1 class="text-base font-semibold text-text-primary tracking-tight whitespace-nowrap">Fleet &amp; 3D Bin</h1>
+
+        <span class="text-border-hairline" aria-hidden="true">/</span>
+
+        <span id="header-bin-tag" class="font-mono text-xs text-text-muted whitespace-nowrap">BIN 1 · Rotary Carousel</span>
+      </div>
+
+      <div class="flex items-center gap-3 shrink-0">
+        <!-- Subtle Live Status -->
+        <div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-surface-panel border border-border-hairline text-xs font-medium text-text-primary">
+          <span class="inline-block w-1.5 h-1.5 rounded-full bg-accent-emerald" aria-hidden="true"></span>
+          <span>Connected</span>
+        </div>
+
+        <!-- Theme Toggle Button (Sun / Moon) -->
+        <button id="theme-toggle" type="button" aria-label="Switch to light mode" class="inline-flex items-center justify-center w-8 h-8 rounded bg-surface-panel border border-border-hairline text-text-muted hover:text-text-primary hover:bg-surface-active transition-colors duration-100">
+          <svg id="icon-sun" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="4"></circle>
+            <path d="M12 2v2"></path>
+            <path d="M12 20v2"></path>
+            <path d="m4.93 4.93 1.41 1.41"></path>
+            <path d="m17.66 17.66 1.41 1.41"></path>
+            <path d="M2 12h2"></path>
+            <path d="M20 12h2"></path>
+            <path d="m6.34 17.66-1.41 1.41"></path>
+            <path d="m19.07 4.93-1.41 1.41"></path>
+          </svg>
+          <svg id="icon-moon" class="hidden" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path>
+          </svg>
+        </button>
+
+        <!-- Notification Bell with Dot + Dropdown Popover -->
+        <div class="relative" id="notif-wrapper">
+          <button id="notif-btn" type="button" aria-label="Notifications" aria-expanded="false" class="relative inline-flex items-center justify-center w-8 h-8 rounded bg-surface-panel border border-border-hairline text-text-secondary hover:text-text-primary hover:bg-surface-active transition-colors duration-100">
+            <span class="material-symbols-outlined text-lg" aria-hidden="true">notifications</span>
+            <span aria-hidden="true" class="absolute top-1.5 right-1.5 w-1.5 h-1.5 rounded-full bg-accent-amber"></span>
+          </button>
+          <div id="notif-popover" class="hidden absolute right-0 mt-2 w-72 rounded bg-surface-panel border border-border-hairline z-50 overflow-hidden">
+            <div class="px-3 py-2 border-b border-border-hairline bg-surface-chrome flex items-center justify-between">
+              <span class="text-xs font-semibold text-text-primary">Active Alerts</span>
+              <span class="font-mono text-[11px] text-text-muted">2</span>
+            </div>
+            <div class="divide-y divide-border-hairline">
+              <div class="px-3 py-2.5 flex items-center gap-2.5 text-xs">
+                <span class="inline-block w-1.5 h-1.5 rounded-full bg-accent-amber shrink-0" aria-hidden="true"></span>
+                <span class="text-text-primary font-medium">BIN-01 Metal at 82%</span>
+              </div>
+              <div class="px-3 py-2.5 flex items-center gap-2.5 text-xs">
+                <span class="inline-block w-1.5 h-1.5 rounded-full bg-accent-emerald shrink-0" aria-hidden="true"></span>
+                <span class="text-text-primary font-medium">3 AI disputes awaiting review</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Compact User Pill -->
+        <div class="inline-flex items-center gap-2 px-2.5 py-1 rounded bg-surface-panel border border-border-hairline text-xs">
+          <span class="font-medium text-text-primary whitespace-nowrap">R. Satyajit</span>
+          <span class="text-text-muted" aria-hidden="true">·</span>
+          <span class="font-mono text-[11px] font-medium text-text-secondary tracking-wide">SUPER_ADMIN</span>
+        </div>
+      </div>
+    </header>
+
+    <!-- Workspace Body: Collapsible Left Sidebar + Main Inspection Area -->
+    <div class="flex-1 flex min-h-[1024px]" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+      <!-- 2. Collapsible Left Sidebar (expanded 220px, #0E1319, 1px right border, collapsible to 56px rail) -->
+      <aside id="nav-sidebar" aria-label="Primary navigation" style="width: 220px;" class="shrink-0 min-h-[1024px] bg-surface-chrome border-r border-border-hairline flex flex-col justify-between transition-all duration-150" data-stitch-vh="min-h-[1024px]===min-h-screen">
+        <div class="py-3 flex flex-col gap-1">
+          <div class="sidebar-label px-4 py-1.5">
+            <span class="text-[11px] font-semibold uppercase tracking-wider text-text-muted">OPERATIONS</span>
+          </div>
+
+          <nav class="px-2 flex flex-col gap-0.5">
+            <a href="#home" class="flex items-center gap-2.5 px-2.5 py-2 rounded text-text-secondary hover:bg-surface-active hover:text-text-primary text-sm transition-colors duration-100">
+              <span class="material-symbols-outlined text-[18px] text-text-muted shrink-0" aria-hidden="true">home</span>
+              <span class="sidebar-label truncate">Home</span>
+            </a>
+
+            <!-- Active Item: #1A222D background + 2px emerald left border -->
+            <a href="#fleet-3d-bin" aria-current="page" style="border-left: 2px solid #10B981;" class="flex items-center gap-2.5 px-2.5 py-2 rounded-r bg-surface-active text-text-primary text-sm font-medium">
+              <span class="material-symbols-outlined text-[18px] text-accent-emerald shrink-0" aria-hidden="true">view_in_ar</span>
+              <span class="sidebar-label truncate">Fleet &amp; 3D Bin</span>
+            </a>
+
+            <a href="#remote-control" class="flex items-center gap-2.5 px-2.5 py-2 rounded text-text-secondary hover:bg-surface-active hover:text-text-primary text-sm transition-colors duration-100">
+              <span class="material-symbols-outlined text-[18px] text-text-muted shrink-0" aria-hidden="true">tune</span>
+              <span class="sidebar-label truncate">Remote Control</span>
+            </a>
+
+            <a href="#live-vision" class="flex items-center gap-2.5 px-2.5 py-2 rounded text-text-secondary hover:bg-surface-active hover:text-text-primary text-sm transition-colors duration-100">
+              <span class="material-symbols-outlined text-[18px] text-text-muted shrink-0" aria-hidden="true">videocam</span>
+              <span class="sidebar-label truncate">Live Vision</span>
+            </a>
+
+            <a href="#ai-audit" class="flex items-center justify-between gap-2 px-2.5 py-2 rounded text-text-secondary hover:bg-surface-active hover:text-text-primary text-sm transition-colors duration-100">
+              <span class="flex items-center gap-2.5 min-w-0">
+                <span class="material-symbols-outlined text-[18px] text-text-muted shrink-0" aria-hidden="true">fact_check</span>
+                <span class="sidebar-label truncate">AI Audit</span>
+              </span>
+              <span class="sidebar-label px-1.5 py-0.5 rounded bg-surface-panel border border-border-hairline font-mono text-[11px] text-text-secondary tabular-nums">3</span>
+            </a>
+
+            <a href="#economics" class="flex items-center gap-2.5 px-2.5 py-2 rounded text-text-secondary hover:bg-surface-active hover:text-text-primary text-sm transition-colors duration-100">
+              <span class="material-symbols-outlined text-[18px] text-text-muted shrink-0" aria-hidden="true">payments</span>
+              <span class="sidebar-label truncate">Economics</span>
+            </a>
+
+            <a href="#employees" class="flex items-center gap-2.5 px-2.5 py-2 rounded text-text-secondary hover:bg-surface-active hover:text-text-primary text-sm transition-colors duration-100">
+              <span class="material-symbols-outlined text-[18px] text-text-muted shrink-0" aria-hidden="true">badge</span>
+              <span class="sidebar-label truncate">Employees</span>
+            </a>
+          </nav>
+        </div>
+
+        <!-- Bottom Pinned Footer (1px divider): ONLY Profile and Sign out -->
+        <div class="p-2 border-t border-border-hairline flex flex-col gap-0.5">
+          <a href="#profile" class="flex items-center gap-2.5 px-2.5 py-2 rounded text-text-secondary hover:bg-surface-active hover:text-text-primary text-sm transition-colors duration-100">
+            <span class="material-symbols-outlined text-[18px] text-text-muted shrink-0" aria-hidden="true">person</span>
+            <span class="sidebar-label truncate">Profile</span>
+          </a>
+          <button type="button" class="w-full flex items-center gap-2.5 px-2.5 py-2 rounded text-left text-text-secondary hover:bg-surface-active hover:text-text-primary text-sm transition-colors duration-100">
+            <span class="material-symbols-outlined text-[18px] text-text-muted shrink-0" aria-hidden="true">logout</span>
+            <span class="sidebar-label truncate">Sign out</span>
+          </button>
+        </div>
+      </aside>
+
+      <!-- 3. Main Content Area (20px padding, clean two-column inspection layout) -->
+      <main class="flex-1 min-w-0 p-5 grid gap-5 items-stretch" style="grid-template-columns: 62fr 38fr;">
+
+        <!-- LEFT / CENTER PRIMARY VIEWPORT (~62% width, 1px bordered panel #121820) -->
+        <section aria-label="3D rotary carousel viewport" class="bg-surface-panel border border-border-hairline rounded flex flex-col overflow-hidden">
+
+          <!-- Clean Top Toolbar Inside Panel: Last Sync + Reset view in right-hand seat -->
+          <header class="px-4 py-3 border-b border-border-hairline flex flex-wrap items-center justify-between gap-2">
+            <div class="flex flex-wrap items-center gap-2.5">
+              <h2 class="text-sm font-semibold text-text-primary whitespace-nowrap">Rotary Carousel · 4-Quarter Bin Model</h2>
+              <span id="angle-readout" class="px-2 py-0.5 rounded bg-surface-app border border-border-hairline font-mono text-xs text-amber-text whitespace-nowrap">090° · Active: Metal</span>
+            </div>
+
+            <div class="flex items-center gap-3 shrink-0">
+              <span class="font-mono text-xs text-text-secondary shrink-0">Last Sync: <strong id="last-sync-val" class="text-text-muted font-medium tabular-nums">12s ago</strong></span>
+              <button id="reset-3d-view" type="button" class="px-2.5 py-1 rounded bg-surface-app border border-border-hairline hover:bg-surface-active text-xs font-medium text-text-secondary hover:text-text-primary transition-colors duration-100 whitespace-nowrap">
+                Reset view
+              </button>
+            </div>
+          </header>
+
+          <!-- Center Canvas: Interactive 3D HTML5 Canvas Viewport -->
+          <div class="relative flex-1 bg-surface-viewport flex items-center justify-center min-h-[560px] overflow-hidden">
+            <canvas id="bin-3d-canvas" class="w-full h-full block select-none" style="cursor: grab; touch-action: none; min-height: 560px;" aria-label="Interactive 3D 4-quarter cylindrical waste carousel"></canvas>
+            <div class="pointer-events-none absolute bottom-3 left-3 font-mono text-[11px] text-text-muted select-none">
+              Drag to rotate 360° · Scroll to zoom · Double-click to reset
+            </div>
+          </div>
+        </section>
+
+        <!-- RIGHT TELEMETRY & INSPECTION RAIL (~38% width, 20px gap, two stacked 1px bordered cards) -->
+        <aside aria-label="Telemetry and inspection rail" class="flex flex-col gap-5">
+
+          <!-- Top Card: Compartment Fill Levels -->
+          <section class="bg-surface-panel border border-border-hairline rounded flex flex-col">
+            <header class="px-4 py-3 border-b border-border-hairline flex items-center justify-between">
+              <h2 class="text-sm font-semibold text-text-primary">Compartment Fill Levels</h2>
+              <span id="fill-card-bin-id" class="font-mono text-xs text-text-muted">BIN 1</span>
+            </header>
+
+            <div class="p-4 flex flex-col gap-4">
+              <!-- Metal -->
+              <div class="flex flex-col gap-1.5">
+                <div class="flex items-center justify-between text-sm">
+                  <div class="flex items-center gap-2">
+                    <span class="text-text-primary font-medium">Metal</span>
+                    <span id="metal-warning-tag" class="px-1.5 py-0.5 rounded bg-amber-tint border border-border-hairline text-[11px] font-medium text-amber-text">Warning</span>
+                  </div>
+                  <span id="pct-metal" class="font-mono text-xs font-semibold text-amber-text tabular-nums">82%</span>
+                </div>
+                <div class="w-full h-2 rounded-sm bg-bar-track overflow-hidden">
+                  <div id="bar-metal" class="h-full bg-accent-amber rounded-sm transition-all duration-300 ease-out" style="width: 82%;"></div>
+                </div>
+              </div>
+
+              <!-- Non-Biodegradable -->
+              <div class="flex flex-col gap-1.5">
+                <div class="flex items-center justify-between text-sm">
+                  <span class="text-text-primary font-medium">Non-Biodegradable</span>
+                  <span id="pct-nonbio" class="font-mono text-xs font-medium text-text-secondary tabular-nums">54%</span>
+                </div>
+                <div class="w-full h-2 rounded-sm bg-bar-track overflow-hidden">
+                  <div id="bar-nonbio" class="h-full bg-accent-slateblue rounded-sm transition-all duration-300 ease-out" style="width: 54%;"></div>
+                </div>
+              </div>
+
+              <!-- Biodegradable -->
+              <div class="flex flex-col gap-1.5">
+                <div class="flex items-center justify-between text-sm">
+                  <span class="text-text-primary font-medium">Biodegradable</span>
+                  <span id="pct-bio" class="font-mono text-xs font-medium text-text-secondary tabular-nums">41%</span>
+                </div>
+                <div class="w-full h-2 rounded-sm bg-bar-track overflow-hidden">
+                  <div id="bar-bio" class="h-full bg-accent-emerald rounded-sm transition-all duration-300 ease-out" style="width: 41%;"></div>
+                </div>
+              </div>
+
+              <!-- Non-Segregatable -->
+              <div class="flex flex-col gap-1.5">
+                <div class="flex items-center justify-between text-sm">
+                  <span class="text-text-primary font-medium">Non-Segregatable</span>
+                  <span id="pct-nonseg" class="font-mono text-xs font-medium text-text-secondary tabular-nums">18%</span>
+                </div>
+                <div class="w-full h-2 rounded-sm bg-bar-track overflow-hidden">
+                  <div id="bar-nonseg" class="h-full bg-accent-gray rounded-sm transition-all duration-300 ease-out" style="width: 18%;"></div>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- Bottom Card: Bin Fleet Dropdown, Bag Swap Readiness & Recent Chute Drops -->
+          <section aria-label="Bin fleet, bag readiness, and recent drops" class="bg-surface-panel border border-border-hairline rounded flex flex-col divide-y divide-border-hairline">
+
+            <!-- 1. Bin Fleet Selector (BIN-01, BIN-02, BIN-03 buttons) -->
+            <div class="p-4 flex flex-col gap-2.5">
+              <span class="text-xs font-semibold uppercase tracking-wider text-text-secondary">Bin Fleet Selector</span>
+
+              <div id="bin-fleet-selector" role="group" aria-label="Bin Fleet Selector" class="grid grid-cols-3 gap-2">
+                <button type="button" data-bin="BIN-01" aria-pressed="true" class="bin-select-btn px-3 py-2 rounded bg-surface-active border border-accent-emerald text-text-primary font-mono text-xs font-semibold transition-colors duration-100">
+                  BIN-01
+                </button>
+                <button type="button" data-bin="BIN-02" aria-pressed="false" class="bin-select-btn px-3 py-2 rounded bg-surface-app border border-border-hairline hover:bg-surface-active text-text-secondary font-mono text-xs font-medium transition-colors duration-100">
+                  BIN-02
+                </button>
+                <button type="button" data-bin="BIN-03" aria-pressed="false" class="bin-select-btn px-3 py-2 rounded bg-surface-app border border-border-hairline hover:bg-surface-active text-text-secondary font-mono text-xs font-medium transition-colors duration-100">
+                  BIN-03
+                </button>
+              </div>
+            </div>
+
+            <!-- 2. Bag Swap & Collection Readiness -->
+            <div class="p-4 flex flex-col gap-2.5">
+              <h2 class="text-xs font-semibold uppercase tracking-wider text-text-secondary">Bag Swap &amp; Collection Readiness</h2>
+
+              <div class="divide-y divide-border-hairline border border-border-hairline rounded bg-surface-app">
+                <div class="px-3 py-2 flex items-center justify-between gap-2 text-xs">
+                  <span class="text-text-primary font-medium">Metal</span>
+                  <div class="flex items-center gap-2">
+                    <span id="ready-pct-metal" class="font-mono text-amber-text tabular-nums">82%</span>
+                    <span id="ready-status-metal" class="px-1.5 py-0.5 rounded bg-amber-tint border border-border-hairline text-[11px] font-medium text-amber-text">Bag swap due</span>
+                  </div>
+                </div>
+                <div class="px-3 py-2 flex items-center justify-between gap-2 text-xs">
+                  <span class="text-text-primary font-medium">Non-Biodegradable</span>
+                  <div class="flex items-center gap-2">
+                    <span id="ready-pct-nonbio" class="font-mono text-text-secondary tabular-nums">54%</span>
+                    <span id="ready-status-nonbio" class="text-text-muted">Nominal</span>
+                  </div>
+                </div>
+                <div class="px-3 py-2 flex items-center justify-between gap-2 text-xs">
+                  <span class="text-text-primary font-medium">Biodegradable</span>
+                  <div class="flex items-center gap-2">
+                    <span id="ready-pct-bio" class="font-mono text-text-secondary tabular-nums">41%</span>
+                    <span id="ready-status-bio" class="text-text-muted">Nominal</span>
+                  </div>
+                </div>
+                <div class="px-3 py-2 flex items-center justify-between gap-2 text-xs">
+                  <span class="text-text-primary font-medium">Non-Segregatable</span>
+                  <div class="flex items-center gap-2">
+                    <span id="ready-pct-nonseg" class="font-mono text-text-secondary tabular-nums">18%</span>
+                    <span id="ready-status-nonseg" class="text-text-muted">Nominal</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- 3. Recent Chute Drops -->
+            <div class="p-4 flex flex-col gap-2.5">
+              <h2 class="text-xs font-semibold uppercase tracking-wider text-text-secondary">
+                Recent Chute Drops into <span id="drops-bin-id" class="font-mono">BIN 1</span>
+              </h2>
+
+              <div id="drops-list" class="divide-y divide-border-hairline border border-border-hairline rounded bg-surface-app">
+                <div class="px-3 py-2 flex items-center justify-between gap-2 text-xs">
+                  <span class="font-mono text-text-muted tabular-nums">08:02</span>
+                  <span class="text-text-primary">Metal <span class="font-mono text-amber-text">(Q2)</span></span>
+                </div>
+                <div class="px-3 py-2 flex items-center justify-between gap-2 text-xs">
+                  <span class="font-mono text-text-muted tabular-nums">07:55</span>
+                  <span class="text-text-primary">Non-Biodegradable <span class="font-mono text-text-secondary">(Q3)</span></span>
+                </div>
+                <div class="px-3 py-2 flex items-center justify-between gap-2 text-xs">
+                  <span class="font-mono text-text-muted tabular-nums">07:41</span>
+                  <span class="text-text-primary">Biodegradable <span class="font-mono text-accent-emerald">(Q1)</span></span>
+                </div>
+              </div>
+            </div>
+
+          </section>
+
+        </aside>
+
+      </main>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const toggleBtn = document.getElementById('sidebar-toggle');
+      const sidebar = document.getElementById('nav-sidebar');
+      if (toggleBtn && sidebar) {
+        toggleBtn.addEventListener('click', function () {
+          const isExpanded = toggleBtn.getAttribute('aria-expanded') === 'true';
+          toggleBtn.setAttribute('aria-expanded', String(!isExpanded));
+          sidebar.style.width = isExpanded ? '56px' : '220px';
+          const labels = sidebar.querySelectorAll('.sidebar-label');
+          labels.forEach(function (el) {
+            el.classList.toggle('hidden', isExpanded);
+          });
+        });
+      }
+
+      const binData = {
+        'BIN-01': {
+          metal: 82, nonbio: 54, bio: 41, nonseg: 18,
+          angle: '090° · Active: Metal',
+          degLabel: '090° · METAL',
+          sync: '12s ago',
+          drops: [
+            { time: '08:02', stream: 'Metal', q: 'Q2', color: 'text-amber-text' },
+            { time: '07:55', stream: 'Non-Biodegradable', q: 'Q3', color: 'text-text-secondary' },
+            { time: '07:41', stream: 'Biodegradable', q: 'Q1', color: 'text-accent-emerald' },
+          ],
+        },
+        'BIN-02': {
+          metal: 36, nonbio: 28, bio: 31, nonseg: 12,
+          angle: '270° · Active: Non-Biodegradable',
+          degLabel: '270° · NON-BIO',
+          sync: '8s ago',
+          drops: [
+            { time: '08:09', stream: 'Non-Biodegradable', q: 'Q3', color: 'text-text-secondary' },
+            { time: '07:58', stream: 'Biodegradable', q: 'Q1', color: 'text-accent-emerald' },
+            { time: '07:34', stream: 'Metal', q: 'Q2', color: 'text-amber-text' },
+          ],
+        },
+        'BIN-03': {
+          metal: 19, nonbio: 15, bio: 14, nonseg: 8,
+          angle: '180° · Active: Biodegradable',
+          degLabel: '180° · BIO',
+          sync: '5s ago',
+          drops: [
+            { time: '08:11', stream: 'Biodegradable', q: 'Q1', color: 'text-accent-emerald' },
+            { time: '07:49', stream: 'Non-Segregatable', q: 'Q4', color: 'text-text-secondary' },
+            { time: '07:22', stream: 'Non-Biodegradable', q: 'Q3', color: 'text-text-secondary' },
+          ],
+        },
+      };
+
+      let currentVals = { metal: 82, nonbio: 54, bio: 41, nonseg: 18 };
+      let animFrameId = null;
+
+      function createBin3DRenderer(canvasId, resetBtnId, initialVals, options) {
+        var canvas = document.getElementById(canvasId);
+        if (!canvas) return null;
+        var ctx = canvas.getContext('2d');
+        var resetBtn = document.getElementById(resetBtnId);
+
+        var DEG2RAD = Math.PI / 180;
+        var DEFAULT_YAW = 35 * DEG2RAD;
+        var DEFAULT_PITCH = 24 * DEG2RAD;
+        var DEFAULT_ZOOM = 1.0;
+
+        var yaw = DEFAULT_YAW;
+        var pitch = DEFAULT_PITCH;
+        var zoom = DEFAULT_ZOOM;
+        var vx = 0;
+        var vy = 0;
+        var isDragging = false;
+        var lastX = 0;
+        var lastY = 0;
+        var resetAnim = null;
+        var rafPending = false;
+        var vals = Object.assign({}, initialVals);
+        var activeDeg = options && options.activeDeg ? options.activeDeg : '090° · METAL';
+
+        var R = 132;
+        var R_IN = 16;
+        var H = 206;
+        var Y_BOT = -H / 2;
+        var Y_TOP = H / 2;
+        var CAM_DIST = 720;
+        var SEGS = 10;
+
+        function clamp(v, mn, mx) { return v < mn ? mn : (v > mx ? mx : v); }
+
+        function hexToRgb(hex) {
+          var h = hex.replace('#', '');
+          return [
+            parseInt(h.slice(0, 2), 16),
+            parseInt(h.slice(2, 4), 16),
+            parseInt(h.slice(4, 6), 16)
+          ];
+        }
+
+        function shadeColor(hex, factor, alpha) {
+          var rgb = hexToRgb(hex);
+          var r = clamp(Math.round(rgb[0] * factor), 0, 255);
+          var g = clamp(Math.round(rgb[1] * factor), 0, 255);
+          var b = clamp(Math.round(rgb[2] * factor), 0, 255);
+          return alpha !== undefined && alpha < 1
+            ? 'rgba(' + r + ',' + g + ',' + b + ',' + alpha + ')'
+            : 'rgb(' + r + ',' + g + ',' + b + ')';
+        }
+
+        function getThemePalette() {
+          var isLight = document.documentElement.getAttribute('data-theme') === 'light';
+          return isLight ? {
+            bg: '#F4F6F8',
+            baseDisc: '#E2E8F0',
+            wireRing: '#94A3B8',
+            wireGuide: '#CBD5E1',
+            wireOuter: '#64748B',
+            ring80: '#D97706',
+            chuteFill: '#F8FAFC',
+            chuteStroke: '#059669',
+            degText: '#475569',
+            bio: '#059669',
+            metal: '#D97706',
+            nonbio: '#2563EB',
+            nonseg: '#475569',
+            overflowRed: '#DC2626',
+          } : {
+            bg: '#0B0F14',
+            baseDisc: '#121820',
+            wireRing: '#374151',
+            wireGuide: '#1F2937',
+            wireOuter: '#4B5563',
+            ring80: '#F59E0B',
+            chuteFill: '#0B0F14',
+            chuteStroke: '#10B981',
+            degText: '#94A3B8',
+            bio: '#10B981',
+            metal: '#F59E0B',
+            nonbio: '#3B82F6',
+            nonseg: '#64748B',
+            overflowRed: '#EF4444',
+          };
+        }
+
+        var w = 600, h = 560, dpr = 1;
+        function resize() {
+          var rect = canvas.parentElement.getBoundingClientRect();
+          w = Math.max(200, Math.floor(rect.width));
+          h = Math.max(200, Math.floor(rect.height));
+          dpr = Math.min(window.devicePixelRatio || 1, 2);
+          canvas.width = w * dpr;
+          canvas.height = h * dpr;
+          render();
+        }
+
+        function rotatePoint(x, y, z, cy, sy, cp, sp) {
+          var x1 = x * cy + z * sy;
+          var z1 = -x * sy + z * cy;
+          var y1 = y;
+          var y2 = y1 * cp - z1 * sp;
+          var z2 = y1 * sp + z1 * cp;
+          return { x: x1, y: y2, z: z2 };
+        }
+
+        function project(pt, baseScale) {
+          var s = (CAM_DIST / (CAM_DIST - pt.z)) * zoom * baseScale;
+          return {
+            sx: w * 0.5 + pt.x * s,
+            sy: h * 0.5 - pt.y * s,
+            z: pt.z
+          };
+        }
+
+        function lightFactor(nx, ny, nz, cy, sy, cp, sp) {
+          var n = rotatePoint(nx, ny, nz, cy, sy, cp, sp);
+          var dot = n.x * -0.32 + n.y * 0.78 + n.z * 0.54;
+          return clamp(0.86 + dot * 0.22, 0.68, 1.12);
+        }
+
+        function render() {
+          rafPending = false;
+          var pal = getThemePalette();
+          ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+          ctx.fillStyle = pal.bg;
+          ctx.fillRect(0, 0, w, h);
+
+          var baseScale = Math.min(w, h) / 480;
+          var cy = Math.cos(yaw), sy = Math.sin(yaw);
+          var cp = Math.cos(pitch), sp = Math.sin(pitch);
+
+          var drawList = [];
+
+          function addPoly(pts3d, nx, ny, nz, baseHex, strokeHex, alpha, zBias) {
+            var proj = [];
+            var zSum = 0;
+            for (var i = 0; i < pts3d.length; i++) {
+              var r = rotatePoint(pts3d[i][0], pts3d[i][1], pts3d[i][2], cy, sy, cp, sp);
+              var p = project(r, baseScale);
+              proj.push(p);
+              zSum += p.z;
+            }
+            var lf = lightFactor(nx, ny, nz, cy, sy, cp, sp);
+            drawList.push({
+              type: 'poly',
+              pts: proj,
+              z: (zSum / pts3d.length) + (zBias || 0),
+              fill: shadeColor(baseHex, lf, alpha),
+              stroke: strokeHex ? shadeColor(strokeHex, Math.min(lf + 0.14, 1.22), 0.7) : null,
+            });
+          }
+
+          function addLine(p1, p2, color, width, dash, zBias) {
+            var r1 = rotatePoint(p1[0], p1[1], p1[2], cy, sy, cp, sp);
+            var r2 = rotatePoint(p2[0], p2[1], p2[2], cy, sy, cp, sp);
+            var s1 = project(r1, baseScale);
+            var s2 = project(r2, baseScale);
+            drawList.push({
+              type: 'line',
+              x1: s1.sx, y1: s1.sy,
+              x2: s2.sx, y2: s2.sy,
+              z: ((s1.z + s2.z) * 0.5) + (zBias || 0),
+              color: color,
+              width: width || 1,
+              dash: dash || null
+            });
+          }
+
+          // Floor base disc (subtle, at Y_BOT - 1)
+          var discPts = [];
+          for (var i = 0; i < 36; i++) {
+            var a = (i / 36) * Math.PI * 2;
+            discPts.push([Math.cos(a) * R, Y_BOT - 1, Math.sin(a) * R]);
+          }
+          addPoly(discPts, 0, -1, 0, pal.baseDisc, pal.wireRing, 0.9, -4);
+
+          // 4 Quadrants
+          var quads = [
+            { key: 'bio', label: 'BIO', a0: Math.PI * 0.5, a1: Math.PI, pct: vals.bio, color: pal.bio },
+            { key: 'nonseg', label: 'NON-SEG', a0: 0, a1: Math.PI * 0.5, pct: vals.nonseg, color: pal.nonseg },
+            { key: 'metal', label: 'METAL', a0: Math.PI * 1.5, a1: Math.PI * 2, pct: vals.metal, color: pal.metal },
+            { key: 'nonbio', label: 'NON-BIO', a0: Math.PI, a1: Math.PI * 1.5, pct: vals.nonbio, color: pal.nonbio },
+          ];
+
+          quads.forEach(function (q) {
+            var fillH = Math.max((clamp(q.pct, 0, 100) / 100) * H, 2);
+            var y0 = Y_BOT;
+            var y1 = Y_BOT + fillH;
+            var da = (q.a1 - q.a0) / SEGS;
+
+            for (var s = 0; s < SEGS; s++) {
+              var aA = q.a0 + s * da;
+              var aB = q.a0 + (s + 1) * da;
+              var caA = Math.cos(aA), saA = Math.sin(aA);
+              var caB = Math.cos(aB), saB = Math.sin(aB);
+              var midA = (aA + aB) * 0.5;
+              var nmx = Math.cos(midA), nmz = Math.sin(midA);
+
+              // Outer curved wall
+              addPoly(
+                [[caA * R, y0, saA * R], [caB * R, y0, saB * R], [caB * R, y1, saB * R], [caA * R, y1, saA * R]],
+                nmx, 0, nmz, q.color, q.color, 0.88
+              );
+              // Inner shaft wall
+              addPoly(
+                [[caA * R_IN, y0, saA * R_IN], [caA * R_IN, y1, saA * R_IN], [caB * R_IN, y1, saB * R_IN], [caB * R_IN, y0, saB * R_IN]],
+                -nmx, 0, -nmz, q.color, null, 0.8
+              );
+              // Top cap
+              addPoly(
+                [[caA * R_IN, y1, saA * R_IN], [caA * R, y1, saA * R], [caB * R, y1, saB * R], [caB * R_IN, y1, saB * R_IN]],
+                0, 1, 0, q.color, q.color, 0.94
+              );
+              // Bottom cap
+              addPoly(
+                [[caA * R_IN, y0, saA * R_IN], [caB * R_IN, y0, saB * R_IN], [caB * R, y0, saB * R], [caA * R, y0, saA * R]],
+                0, -1, 0, q.color, null, 0.82
+              );
+            }
+
+            // Radial partition wall at a0
+            var c0 = Math.cos(q.a0), s0 = Math.sin(q.a0);
+            addPoly(
+              [[c0 * R_IN, y0, s0 * R_IN], [c0 * R, y0, s0 * R], [c0 * R, y1, s0 * R], [c0 * R_IN, y1, s0 * R_IN]],
+              -s0, 0, c0, q.color, q.color, 0.84
+            );
+            // Radial partition wall at a1
+            var c1 = Math.cos(q.a1), s1 = Math.sin(q.a1);
+            addPoly(
+              [[c1 * R_IN, y0, s1 * R_IN], [c1 * R_IN, y1, s1 * R_IN], [c1 * R, y1, s1 * R], [c1 * R, y0, s1 * R]],
+              s1, 0, -c1, q.color, q.color, 0.84
+            );
+          });
+
+          // Wireframe cylinder guide rings (0%, 50%, 80%, 100%)
+          function addRing(yVal, radius, color, width, dash, zBias, startA, endA) {
+            var steps = 36;
+            var aStart = startA !== undefined ? startA : 0;
+            var aEnd = endA !== undefined ? endA : Math.PI * 2;
+            var segCount = Math.max(8, Math.round(steps * ((aEnd - aStart) / (Math.PI * 2))));
+            for (var i = 0; i < segCount; i++) {
+              var a1 = aStart + (i / segCount) * (aEnd - aStart);
+              var a2 = aStart + ((i + 1) / segCount) * (aEnd - aStart);
+              addLine(
+                [Math.cos(a1) * radius, yVal, Math.sin(a1) * radius],
+                [Math.cos(a2) * radius, yVal, Math.sin(a2) * radius],
+                color, width, dash, zBias
+              );
+            }
+          }
+
+          addRing(Y_BOT, R * 1.2, pal.wireGuide, 1, [3, 4], -3);
+          addRing(Y_BOT, R, pal.wireOuter, 1.5, null, 2);
+          addRing(Y_BOT + H * 0.5, R, pal.wireRing, 1, [4, 4], 2);
+          addRing(Y_BOT + H * 0.8, R, pal.ring80, 1, [4, 4], 2);
+          addRing(Y_TOP, R, pal.wireOuter, 1.5, null, 3);
+
+          // Center chute aperture ring
+          addRing(Y_TOP, R_IN, pal.chuteStroke, 1.5, null, 4);
+
+          // 4 vertical divider lines on outer shell + central shaft
+          [0, Math.PI * 0.5, Math.PI, Math.PI * 1.5].forEach(function (ang) {
+            var cx = Math.cos(ang), cz = Math.sin(ang);
+            addLine([cx * R, Y_BOT, cz * R], [cx * R, Y_TOP, cz * R], pal.wireOuter, 1.3, null, 2);
+            addLine([cx * R_IN, Y_BOT, cz * R_IN], [cx * R_IN, Y_TOP, cz * R_IN], pal.wireRing, 1, [3, 3], 1);
+          });
+
+          // Overflow 2px red top-rim warning ring on Metal quadrant if enabled & 100%
+          if (options && options.overflowRing && vals.metal >= 99.5) {
+            addRing(Y_TOP, R, pal.overflowRed, 2.2, null, 6, Math.PI * 1.5, Math.PI * 2);
+            addLine([0, Y_TOP, -R_IN], [0, Y_TOP, -R], pal.overflowRed, 2.2, null, 6);
+            addLine([R_IN, Y_TOP, 0], [R, Y_TOP, 0], pal.overflowRed, 2.2, null, 6);
+          }
+
+          // Painter's sort (back-to-front)
+          drawList.sort(function (a, b) { return a.z - b.z; });
+
+          for (var i = 0; i < drawList.length; i++) {
+            var item = drawList[i];
+            if (item.type === 'poly') {
+              ctx.beginPath();
+              ctx.moveTo(item.pts[0].sx, item.pts[0].sy);
+              for (var k = 1; k < item.pts.length; k++) {
+                ctx.lineTo(item.pts[k].sx, item.pts[k].sy);
+              }
+              ctx.closePath();
+              ctx.fillStyle = item.fill;
+              ctx.fill();
+              if (item.stroke) {
+                ctx.strokeStyle = item.stroke;
+                ctx.lineWidth = 0.75;
+                ctx.stroke();
+              }
+            } else {
+              ctx.save();
+              ctx.beginPath();
+              if (item.dash) ctx.setLineDash(item.dash);
+              ctx.moveTo(item.x1, item.y1);
+              ctx.lineTo(item.x2, item.y2);
+              ctx.strokeStyle = item.color;
+              ctx.lineWidth = item.width;
+              ctx.stroke();
+              ctx.restore();
+            }
+          }
+
+          // 3D-projected degree markers & compartment labels
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+
+          function drawLabelPill(text, x, y, color, bold) {
+            ctx.font = (bold ? '600 ' : '500 ') + '11px "IBM Plex Mono", monospace';
+            var tw = ctx.measureText(text).width;
+            var pw = tw + 10;
+            var ph = 18;
+            ctx.fillStyle = pal.bg === '#F4F6F8' ? 'rgba(244,246,248,0.88)' : 'rgba(11,15,20,0.86)';
+            ctx.fillRect(x - pw * 0.5, y - ph * 0.5, pw, ph);
+            ctx.fillStyle = color;
+            ctx.fillText(text, x, y);
+          }
+
+          var degMarkers = [
+            { a: Math.PI * 1.5, txt: '000°', y: Y_TOP + 22 },
+            { a: 0, txt: activeDeg, y: Y_BOT + H * 0.5, bold: true, color: pal.metal },
+            { a: Math.PI * 0.5, txt: '180°', y: Y_BOT - 22 },
+            { a: Math.PI, txt: '270°', y: Y_BOT + H * 0.5 },
+          ];
+          degMarkers.forEach(function (m) {
+            var r = rotatePoint(Math.cos(m.a) * (R * 1.3), m.y, Math.sin(m.a) * (R * 1.3), cy, sy, cp, sp);
+            var p = project(r, baseScale);
+            drawLabelPill(m.txt, p.sx, p.sy, m.color || pal.degText, m.bold);
+          });
+
+          quads.forEach(function (q) {
+            var midA = (q.a0 + q.a1) * 0.5;
+            var fillY = Y_BOT + Math.max((clamp(q.pct, 0, 100) / 100) * H, 12);
+            var r = rotatePoint(Math.cos(midA) * (R * 1.28), fillY, Math.sin(midA) * (R * 1.28), cy, sy, cp, sp);
+            var p = project(r, baseScale);
+            drawLabelPill(q.label + ' · ' + Math.round(q.pct) + '%', p.sx, p.sy, q.color, true);
+          });
+        }
+
+        function tick() {
+          if (resetAnim) {
+            var t = Math.min((performance.now() - resetAnim.start) / 380, 1);
+            var ease = 1 - Math.pow(1 - t, 3);
+            yaw = resetAnim.y0 + (DEFAULT_YAW - resetAnim.y0) * ease;
+            pitch = resetAnim.p0 + (DEFAULT_PITCH - resetAnim.p0) * ease;
+            zoom = resetAnim.z0 + (DEFAULT_ZOOM - resetAnim.z0) * ease;
+            render();
+            if (t < 1) {
+              requestAnimationFrame(tick);
+            } else {
+              resetAnim = null;
+            }
+            return;
+          }
+          if (!isDragging && (Math.abs(vx) > 0.0004 || Math.abs(vy) > 0.0004)) {
+            yaw += vx;
+            pitch = clamp(pitch + vy, -85 * DEG2RAD, 85 * DEG2RAD);
+            vx *= 0.92;
+            vy *= 0.92;
+            render();
+            requestAnimationFrame(tick);
+            return;
+          }
+          vx = 0;
+          vy = 0;
+          render();
+        }
+
+        function requestRender() {
+          if (!rafPending) {
+            rafPending = true;
+            requestAnimationFrame(tick);
+          }
+        }
+
+        function triggerReset() {
+          vx = 0;
+          vy = 0;
+          // Normalize yaw delta so reset takes shortest path
+          var twoPi = Math.PI * 2;
+          var normYaw = ((yaw - DEFAULT_YAW) % twoPi + twoPi) % twoPi;
+          if (normYaw > Math.PI) normYaw -= twoPi;
+          yaw = DEFAULT_YAW + normYaw;
+          resetAnim = { start: performance.now(), y0: yaw, p0: pitch, z0: zoom };
+          requestAnimationFrame(tick);
+        }
+
+        canvas.addEventListener('pointerdown', function (e) {
+          resetAnim = null;
+          isDragging = true;
+          vx = 0;
+          vy = 0;
+          lastX = e.clientX;
+          lastY = e.clientY;
+          canvas.style.cursor = 'grabbing';
+          if (canvas.setPointerCapture) canvas.setPointerCapture(e.pointerId);
+        });
+
+        canvas.addEventListener('pointermove', function (e) {
+          if (!isDragging) return;
+          var dx = e.clientX - lastX;
+          var dy = e.clientY - lastY;
+          lastX = e.clientX;
+          lastY = e.clientY;
+          var dyaw = dx * 0.0085;
+          var dpitch = dy * 0.0075;
+          yaw += dyaw;
+          pitch = clamp(pitch + dpitch, -85 * DEG2RAD, 85 * DEG2RAD);
+          vx = dyaw * 0.65;
+          vy = dpitch * 0.65;
+          requestRender();
+        });
+
+        function endDrag(e) {
+          if (!isDragging) return;
+          isDragging = false;
+          canvas.style.cursor = 'grab';
+          if (canvas.releasePointerCapture && e && e.pointerId !== undefined) {
+            try { canvas.releasePointerCapture(e.pointerId); } catch (err) {}
+          }
+          requestRender();
+        }
+
+        canvas.addEventListener('pointerup', endDrag);
+        canvas.addEventListener('pointercancel', endDrag);
+
+        canvas.addEventListener('wheel', function (e) {
+          e.preventDefault();
+          resetAnim = null;
+          zoom = clamp(zoom - e.deltaY * 0.001, 0.7, 1.6);
+          requestRender();
+        }, { passive: false });
+
+        canvas.addEventListener('dblclick', triggerReset);
+        if (resetBtn) resetBtn.addEventListener('click', triggerReset);
+
+        var obs = new MutationObserver(function () { requestRender(); });
+        obs.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+
+        if (window.ResizeObserver) {
+          new ResizeObserver(function () { requestAnimationFrame(resize); }).observe(canvas.parentElement);
+        } else {
+          window.addEventListener('resize', resize);
+        }
+        resize();
+
+        return {
+          setValues: function (newVals, newDeg) {
+            vals = Object.assign({}, newVals);
+            if (newDeg) activeDeg = newDeg;
+            requestRender();
+          }
+        };
+      }
+
+      var bin3d = createBin3DRenderer('bin-3d-canvas', 'reset-3d-view', currentVals, {
+        activeDeg: '090° · METAL',
+        overflowRing: false
+      });
+
+      function animateToBin(binId) {
+        const target = binData[binId];
+        if (!target) return;
+
+        document.getElementById('header-bin-tag').textContent = binId + ' · Rotary Carousel';
+        document.getElementById('fill-card-bin-id').textContent = binId;
+        document.getElementById('drops-bin-id').textContent = binId;
+        document.getElementById('angle-readout').textContent = target.angle;
+        document.getElementById('last-sync-val').textContent = target.sync;
+
+        document.getElementById('bar-metal').style.width = target.metal + '%';
+        document.getElementById('bar-nonbio').style.width = target.nonbio + '%';
+        document.getElementById('bar-bio').style.width = target.bio + '%';
+        document.getElementById('bar-nonseg').style.width = target.nonseg + '%';
+
+        document.getElementById('pct-metal').textContent = target.metal + '%';
+        document.getElementById('pct-nonbio').textContent = target.nonbio + '%';
+        document.getElementById('pct-bio').textContent = target.bio + '%';
+        document.getElementById('pct-nonseg').textContent = target.nonseg + '%';
+
+        document.getElementById('ready-pct-metal').textContent = target.metal + '%';
+        document.getElementById('ready-pct-nonbio').textContent = target.nonbio + '%';
+        document.getElementById('ready-pct-bio').textContent = target.bio + '%';
+        document.getElementById('ready-pct-nonseg').textContent = target.nonseg + '%';
+
+        const metalWarn = target.metal >= 80;
+        document.getElementById('metal-warning-tag').classList.toggle('hidden', !metalWarn);
+        const readyStatusMetal = document.getElementById('ready-status-metal');
+        readyStatusMetal.textContent = metalWarn ? 'Bag swap due' : 'Nominal';
+        readyStatusMetal.className = metalWarn
+          ? 'px-1.5 py-0.5 rounded bg-amber-tint border border-border-hairline text-[11px] font-medium text-amber-text'
+          : 'text-text-muted';
+
+        const dropsList = document.getElementById('drops-list');
+        dropsList.innerHTML = target.drops.map(function (d) {
+          return '<div class="px-3 py-2 flex items-center justify-between gap-2 text-xs">' +
+            '<span class="font-mono text-text-muted tabular-nums">' + d.time + '</span>' +
+            '<span class="text-text-primary">' + d.stream + ' <span class="font-mono ' + d.color + '">(' + d.q + ')</span></span>' +
+          '</div>';
+        }).join('');
+
+        if (animFrameId) cancelAnimationFrame(animFrameId);
+        const startVals = Object.assign({}, currentVals);
+        const startTime = performance.now();
+        const duration = 350;
+
+        function step(now) {
+          const t = Math.min((now - startTime) / duration, 1);
+          const ease = 1 - Math.pow(1 - t, 3);
+          currentVals = {
+            metal: startVals.metal + (target.metal - startVals.metal) * ease,
+            nonbio: startVals.nonbio + (target.nonbio - startVals.nonbio) * ease,
+            bio: startVals.bio + (target.bio - startVals.bio) * ease,
+            nonseg: startVals.nonseg + (target.nonseg - startVals.nonseg) * ease,
+          };
+          if (bin3d) bin3d.setValues(currentVals, target.degLabel);
+          if (t < 1) {
+            animFrameId = requestAnimationFrame(step);
+          }
+        }
+        animFrameId = requestAnimationFrame(step);
+      }
+
+      const binBtns = document.querySelectorAll('.bin-select-btn');
+      binBtns.forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          const binId = btn.getAttribute('data-bin');
+          binBtns.forEach(function (b) {
+            const active = b === btn;
+            b.setAttribute('aria-pressed', String(active));
+            b.className = active
+              ? 'bin-select-btn px-3 py-2 rounded bg-surface-active border border-accent-emerald text-text-primary font-mono text-xs font-semibold transition-colors duration-100'
+              : 'bin-select-btn px-3 py-2 rounded bg-surface-app border border-border-hairline hover:bg-surface-active text-text-secondary font-mono text-xs font-medium transition-colors duration-100';
+          });
+          animateToBin(binId);
+        });
+      });
+
+      const notifBtn = document.getElementById('notif-btn');
+      const notifPopover = document.getElementById('notif-popover');
+      const notifWrapper = document.getElementById('notif-wrapper');
+      if (notifBtn && notifPopover) {
+        notifBtn.addEventListener('click', function (e) {
+          e.stopPropagation();
+          const isHidden = notifPopover.classList.contains('hidden');
+          notifPopover.classList.toggle('hidden', !isHidden);
+          notifBtn.setAttribute('aria-expanded', String(isHidden));
+        });
+        document.addEventListener('click', function (e) {
+          if (notifWrapper && !notifWrapper.contains(e.target)) {
+            notifPopover.classList.add('hidden');
+            notifBtn.setAttribute('aria-expanded', 'false');
+          }
+        });
+        document.addEventListener('keydown', function (e) {
+          if (e.key === 'Escape') {
+            notifPopover.classList.add('hidden');
+            notifBtn.setAttribute('aria-expanded', 'false');
+          }
+        });
+      }
+    })();
+    (function () {
+      var themeBtn = document.getElementById('theme-toggle');
+      var iconSun = document.getElementById('icon-sun');
+      var iconMoon = document.getElementById('icon-moon');
+      function applyTheme(theme) {
+        if (theme === 'light') {
+          document.documentElement.setAttribute('data-theme', 'light');
+          if (iconSun) iconSun.classList.add('hidden');
+          if (iconMoon) iconMoon.classList.remove('hidden');
+          if (themeBtn) themeBtn.setAttribute('aria-label', 'Switch to dark mode');
+        } else {
+          document.documentElement.removeAttribute('data-theme');
+          if (iconSun) iconSun.classList.remove('hidden');
+          if (iconMoon) iconMoon.classList.add('hidden');
+          if (themeBtn) themeBtn.setAttribute('aria-label', 'Switch to light mode');
+        }
+      }
+      try {
+        var saved = localStorage.getItem('ops-theme');
+        if (saved === 'light') applyTheme('light');
+      } catch (e) {}
+      if (themeBtn) {
+        themeBtn.addEventListener('click', function () {
+          var isLight = document.documentElement.getAttribute('data-theme') === 'light';
+          var next = isLight ? 'dark' : 'light';
+          applyTheme(next);
+          try { localStorage.setItem('ops-theme', next); } catch (e) {}
+        });
+      }
+    })();
+  </script>
+
+
+</body></html>

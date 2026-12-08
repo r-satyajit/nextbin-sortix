@@ -9,6 +9,7 @@ context: |
   Bin States: ACTIVE, FULL_SHUTDOWN (auto at any compartment >=100%), MANUALLY_OFF, SERVICE_UNLOCKED.
   Roles: SUPER_ADMIN, FIELD_STAFF, AI_REVIEWER, FINANCE_MANAGER (enforced on both frontend drawer/routes and backend API).
   UI Rules: Read and strictly follow docs/ui-rules.md. No Inter/Geist/Space Grotesk (use IBM Plex Sans + IBM Plex Mono). No lucide-react, drop shadows, glassmorphism, purple gradients, glows, dot grids, left accent stripes, or emojis. Buttons must be 1-2 words (Verb + Object) with all 6 states; modals pair Cancel + action verb.
+  Visual Reference: Use `docs/stitch/ecosort_ops_design_system.md` and the exported Stitch HTML files under `docs/stitch/*/code.html` as the exact layout, spacing, Dark/Light theme toggle, and component hierarchy reference for every frontend screen. Where raw Stitch HTML conflicts with `docs/ui-rules.md` (e.g., drop shadows, banned fonts, lucide icons, or non-compliant button labels), `docs/ui-rules.md` strictly wins. Replace static or vanilla-JS 3D/camera placeholders with live React Three Fiber and real browser webcam components.
 
 rules:
   proposal:

@@ -1,0 +1,191 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Sign In — SmartBin Ops</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            'surface-app': 'var(--bg-canvas)',
+            'surface-chrome': 'var(--bg-shell)',
+            'surface-panel': 'var(--bg-surface)',
+            'surface-active': 'var(--bg-subtle)',
+            'border-hairline': 'var(--border-outer)',
+            'text-primary': 'var(--text-primary)',
+            'text-secondary': 'var(--text-secondary)',
+            'text-muted': 'var(--text-muted)',
+            'accent-emerald': 'var(--accent-emerald)',
+            'accent-emerald-hover': 'var(--accent-emerald-hover)',
+            'on-emerald': 'var(--text-on-accent)',
+          },
+          fontFamily: {
+            'sans': ['"IBM Plex Sans"', 'sans-serif'],
+            'mono': ['"IBM Plex Mono"', 'monospace'],
+          },
+          borderRadius: {
+            'sm': '4px',
+            'DEFAULT': '4px',
+            'md': '6px',
+            'full': '9999px',
+          },
+        },
+      },
+    };
+  </script>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&amp;family=IBM+Plex+Sans:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-canvas: #0B0F14;
+      --bg-shell: #0E1319;
+      --bg-surface: #121820;
+      --bg-subtle: #1A222D;
+      --border-outer: #1F2937;
+      --border-divider: #1F2937;
+      --text-primary: #F8FAFC;
+      --text-muted: #94A3B8;
+      --text-secondary: #9CA3AF;
+      --accent-emerald: #10B981;
+      --accent-emerald-hover: #059669;
+      --text-on-accent: #022C22;
+    }
+    [data-theme="light"] {
+      --bg-canvas: #F4F6F8;
+      --bg-shell: #F8FAFC;
+      --bg-surface: #FFFFFF;
+      --bg-subtle: #F1F5F9;
+      --border-outer: #CBD5E1;
+      --border-divider: #E2E8F0;
+      --text-primary: #0F172A;
+      --text-muted: #475569;
+      --text-secondary: #334155;
+      --accent-emerald: #059669;
+      --accent-emerald-hover: #047857;
+      --text-on-accent: #FFFFFF;
+    }
+    [data-theme="light"] .border-b.border-border-hairline {
+      border-color: var(--border-divider);
+    }
+  </style>
+</head>
+<body class="bg-surface-app text-text-primary font-sans antialiased">
+
+  <div class="min-h-[1024px] flex flex-col justify-between bg-surface-app text-text-primary px-6 py-6 relative" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <!-- Fixed 24px from top-right corner Theme Toggle Button -->
+    <button id="theme-toggle" type="button" aria-label="Switch to light mode" style="top: 24px; right: 24px;" class="fixed z-30 inline-flex items-center justify-center w-8 h-8 rounded bg-surface-panel border border-border-hairline text-text-muted hover:text-text-primary hover:bg-surface-active transition-colors duration-100">
+      <svg id="icon-sun" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <circle cx="12" cy="12" r="4"></circle>
+        <path d="M12 2v2"></path>
+        <path d="M12 20v2"></path>
+        <path d="m4.93 4.93 1.41 1.41"></path>
+        <path d="m17.66 17.66 1.41 1.41"></path>
+        <path d="M2 12h2"></path>
+        <path d="M20 12h2"></path>
+        <path d="m6.34 17.66-1.41 1.41"></path>
+        <path d="m19.07 4.93-1.41 1.41"></path>
+      </svg>
+      <svg id="icon-moon" class="hidden" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path>
+      </svg>
+    </button>
+
+    <!-- Top spacer for clean vertical centering -->
+    <div class="h-4" aria-hidden="true"></div>
+
+    <!-- Centered Single Column -->
+    <main class="w-full flex flex-col items-center justify-center">
+      <div style="width: 420px;" class="max-w-full flex flex-col gap-4">
+
+        <!-- 1. Primary Sign-In Card (420px fixed width, #121820 fill, 1px solid #1F2937 border, 28px padding) -->
+        <section aria-label="Sign in" style="padding: 28px;" class="bg-surface-panel border border-border-hairline rounded flex flex-col gap-5">
+
+          <!-- Header Block (left-aligned, separated by a subtle 1px bottom divider) -->
+          <header class="pb-4 border-b border-border-hairline flex flex-col gap-1">
+            <h1 class="text-base font-bold uppercase tracking-wider text-text-primary">SORTIX NEXTBIN</h1>
+            <p class="text-xs text-text-muted">Log into your existing account</p>
+          </header>
+
+          <!-- Form Fields (clean vertical stack, 16px spacing) -->
+          <form class="flex flex-col gap-4" onsubmit="return false;">
+            <div class="flex flex-col gap-1.5">
+              <label for="signin-email" class="text-xs font-medium text-text-secondary">Email</label>
+              <input id="signin-email" type="email" placeholder="name@smartbin.io" autocomplete="username" class="w-full bg-surface-chrome border border-border-hairline rounded px-3 py-2.5 text-xs text-text-primary placeholder-text-muted focus:border-accent-emerald focus:ring-0">
+            </div>
+
+            <div class="flex flex-col gap-1.5">
+              <label for="signin-password" class="text-xs font-medium text-text-secondary">Password</label>
+              <input id="signin-password" type="password" placeholder="••••••••" autocomplete="current-password" class="w-full bg-surface-chrome border border-border-hairline rounded px-3 py-2.5 text-xs text-text-primary placeholder-text-muted focus:border-accent-emerald focus:ring-0">
+            </div>
+
+            <button type="submit" class="mt-1 w-full px-4 py-2.5 rounded bg-accent-emerald hover:bg-accent-emerald-hover text-xs font-semibold text-on-emerald transition-colors duration-100">
+              Sign in
+            </button>
+          </form>
+
+        </section>
+
+        <!-- 2. Local Demo Credentials Box (420px fixed width, 16px below Sign-In card, #0E1319 fill, 1px solid #1F2937 border, 16px padding) -->
+        
+
+      </div>
+    </main>
+
+    <!-- 3. Minimal Page Footer (pinned unobtrusively near bottom center, 12px muted slate) -->
+    <footer class="w-full flex items-center justify-center gap-2 text-xs text-text-muted">
+      <a href="#terms" class="hover:text-text-primary transition-colors duration-100">Terms of Service</a>
+      <span aria-hidden="true">·</span>
+      <a href="#privacy" class="hover:text-text-primary transition-colors duration-100">Privacy Policy</a>
+    </footer>
+
+  </div>
+
+  <script>
+    (function () {
+      var emailInput = document.getElementById('signin-email');
+      var passwordInput = document.getElementById('signin-password');
+      var demoRows = document.querySelectorAll('.demo-row');
+
+      demoRows.forEach(function (row) {
+        row.addEventListener('click', function () {
+          var email = row.getAttribute('data-email');
+          if (emailInput && email) emailInput.value = email;
+          if (passwordInput) passwordInput.value = 'Admin@123';
+        });
+      });
+    })();
+    (function () {
+      var themeBtn = document.getElementById('theme-toggle');
+      var iconSun = document.getElementById('icon-sun');
+      var iconMoon = document.getElementById('icon-moon');
+      function applyTheme(theme) {
+        if (theme === 'light') {
+          document.documentElement.setAttribute('data-theme', 'light');
+          if (iconSun) iconSun.classList.add('hidden');
+          if (iconMoon) iconMoon.classList.remove('hidden');
+          if (themeBtn) themeBtn.setAttribute('aria-label', 'Switch to dark mode');
+        } else {
+          document.documentElement.removeAttribute('data-theme');
+          if (iconSun) iconSun.classList.remove('hidden');
+          if (iconMoon) iconMoon.classList.add('hidden');
+          if (themeBtn) themeBtn.setAttribute('aria-label', 'Switch to light mode');
+        }
+      }
+      try {
+        var saved = localStorage.getItem('ops-theme');
+        if (saved === 'light') applyTheme('light');
+      } catch (e) {}
+      if (themeBtn) {
+        themeBtn.addEventListener('click', function () {
+          var isLight = document.documentElement.getAttribute('data-theme') === 'light';
+          var next = isLight ? 'dark' : 'light';
+          applyTheme(next);
+          try { localStorage.setItem('ops-theme', next); } catch (e) {}
+        });
+      }
+    })();
+  </script>
+
+
+</body></html>
